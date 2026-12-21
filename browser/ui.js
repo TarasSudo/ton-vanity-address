@@ -1,0 +1,332 @@
+import dictionary from '../english.txt';
+const $ = id => document.getElementById(id);
+const controls = [$('wallet'),$('suffix'),$('mode'),$('threads')];
+controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
+const words=dictionary.trim().split(/\s+/);
+let kinds, wordCount, engine='', statusKey='', errorKey='';
+let language='en';
+const copy={
+  running:['Searching','Пошук триває'],
+  stopped:['Stopped','Зупинено'],
+  complete:['All targets found','Усі цілі знайдено'],
+  error:['Error','Помилка'],
+  failed:['Check HTTPS and Web Crypto support.','Перевірте підтримку Web Crypto та доступ через HTTPS.'],
+  invalid:['Use 1–9 valid characters per ending.','Введіть по 1–9 допустимих символів для кожного закінчення.'],
+  limit:['Enter up to 10 endings.','Введіть щонайбільше 10 закінчень.'],
+  stop:['■　Stop search','■　Зупинити'],
+  open:['Open in Tonviewer','Відкрити на Tonviewer'],
+  copy:['Copy seed','Копіювати seed'],
+  copied:['✓ Copied','✓ Скопійовано'],
+  denied:['Copy failed','Помилка копіювання'],
+  show:['Show seed phrase','Показати seed-фразу'],
+  hide:['Hide seed phrase','Сховати seed-фразу'],
+  threads:['CPU threads','Потоки процесора']
+};
+const tr=key=>copy[key][language==='uk'?1:0];
+const labels=document.querySelectorAll('[data-uk]');
+for(const el of labels) el.dataset.en=el.textContent;
+function showStatus(){
+  $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
+  $('error').textContent=errorKey?tr(errorKey):'';
+  $('toggle').textContent=statusKey==='running'?tr('stop'):$('toggle').dataset[language];
+  $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value:$('engine').dataset[language];
+}
+let probability=0;
+function updateProbability(){
+  const mode=$('mode').value;
+  probability=0;
+  for(const kind of kinds){
+    const pending=new Set(targets.filter(x=>!done[kind].has(x)));
+    let chance=0;
+    for(const ending of pending){
+      // A shorter suffix can already cover every match of this word.
+      let covered=false;
+      for(let i=1;i<ending.length;i++){
+        if(pending.has(ending.slice(i))){covered=true;break}
+      }
+      if(covered) continue;
+      const letters=mode==='any'?(ending.match(/[a-z]/gi)||[]).length:0;
+      chance+=2**letters/64**ending.length;
+    }
+    // Accumulate the union directly to retain precision at nine characters.
+    probability+=(1-probability)*chance;
+  }
+}
+function estimate(){
+  const rates=historyRates.slice(-10);
+  const speed=rates.reduce((sum,n)=>sum+n,0)/rates.length;
+  if(!workers.length || !probability || !speed){
+    $('eta').textContent='—';
+    return;
+  }
+  const seconds=1/(probability*speed);
+  const units=[[31557600,'year'],[86400,'day'],[3600,'hour'],[60,'minute'],[1,'second']];
+  const [scale,unit]=units.find(([size])=>seconds>=size)||units.at(-1);
+  const format=new Intl.NumberFormat(language,{style:'unit',unit,unitDisplay:'short',maximumFractionDigits:1});
+  $('eta').textContent=seconds<1?'< '+format.format(1):'≈ '+format.format(seconds/scale);
+}
+function translate(){
+  language=$('language').value;
+  document.documentElement.lang=language;
+  for(const el of labels) el.textContent=el.dataset[language];
+  for(const opt of $('minimum').options){
+    const n=opt.value;
+    opt.textContent=language==='uk'?(n==='3'?'Усі слова · від 3 літер':'Від '+n+' літер'):
+      (n==='3'?'All words · 3+ letters':n+'+ letters');
+  }
+  for(const card of $('list').children) translateCard(card);
+  showStatus();
+  $('count').textContent=fmt(results.length);
+  $('total').textContent=fmt(attempts||0);
+  $('rate').textContent=fmt(workers.length?historyRates.at(-1)||0:0);
+  estimate();
+  if(trackTargets) progress();
+}
+let useDictionary=false, trackTargets=false, targets=[], done={};
+for(let n=3;n<=8;n++) $('minimum').add(new Option('',n));
+function progress(){
+  const total=fmt(targets.length*kinds.length);
+  $('summary').textContent=language==='uk'?'Слів у вибірці — '+fmt(wordCount)+'. Усього цілей — '+total+'.':
+    fmt(wordCount)+' words · '+total+' targets';
+  if(!useDictionary) $('summary').textContent=language==='uk'?'По одному збігу на кожну ціль · '+total:'One match per target · '+total;
+  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg']]){
+    const count=done[kind].size;
+    $(id+'Count').textContent=fmt(count)+' / '+fmt(targets.length)+' · '+(100*count/targets.length).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+    $(id+'Bar').max=targets.length;
+    $(id+'Bar').value=count;
+  }
+}
+function configure(){
+  const wallet=$('wallet').value;
+  kinds=wallet==='both'?['W5R1','WalletTg']:[wallet];
+  for(const item of document.querySelectorAll('[data-kind]')) item.hidden=!kinds.includes(item.dataset.kind);
+  $('tabs').hidden=$('suffix').value.trim()!=='taras';
+  $('filters').hidden=!useDictionary;
+  $('manual').hidden=useDictionary;
+  $('single').setAttribute('aria-pressed',String(!useDictionary));
+  $('dictionary').setAttribute('aria-pressed',String(useDictionary));
+  done={W5R1:new Set(),WalletTg:new Set()};
+  const entries=$('suffix').value.split(/[\s,;]+/).filter(Boolean);
+  const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
+  errorKey=useDictionary?'':entries.length>10?'limit':invalid?'invalid':'';
+  $('error').textContent=errorKey?tr(errorKey):'';
+  trackTargets=useDictionary || (!errorKey && entries.length>1);
+  $('progress').hidden=!trackTargets;
+  if(errorKey) return;
+  const mode=$('mode').value;
+  const prefixes=!useDictionary?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
+  const filtered=useDictionary?words.filter(word=>word.length>=Number($('minimum').value)):entries;
+  const unique=new Set();
+  for(const word of filtered){
+    for(const prefix of prefixes){
+      const target=prefix+word;
+      if(mode==='exact') unique.add(target);
+      if(mode==='lower'||mode==='any'||mode==='uniform') unique.add(target.toLowerCase());
+      if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
+    }
+  }
+  targets=[...unique];
+  wordCount=filtered.length;
+  if(trackTargets) progress();
+}
+$('suffix').oninput=configure;
+$('dictionary').onclick=()=>{useDictionary=true;configure()};
+$('single').onclick=()=>{useDictionary=false;configure()};
+for(const id of ['prefix','minimum','mode','wallet']) $(id).onchange=configure;
+const maxThreads = Math.min(32,navigator.hardwareConcurrency || 4);
+for(let i=1;i<=maxThreads;i++) $('threads').add(new Option(i,i));
+$('threads').value = Math.ceil(maxThreads/2);
+const results = [], workers = [], historyRates = [];
+let start, timer, attempts, previous, last, page=0, pending=false;
+const fmt = n => n.toLocaleString(language);
+try {if(localStorage.getItem('ton.language')==='uk') $('language').value='uk'} catch {}
+$('language').onchange=()=>{
+  translate();
+  try {localStorage.setItem('ton.language',language)} catch {}
+};
+configure();
+translate();
+const ctx = document.querySelector('canvas').getContext('2d');
+function plot() {
+  ctx.clearRect(0,0,840,154);
+  ctx.fillStyle='#243547';
+  for(let y=10;y<154;y+=46) ctx.fillRect(0,y,840,1);
+  const peak=Math.max(1,...historyRates);
+  ctx.beginPath();
+  ctx.moveTo(0,148);
+  for(let i=0;i<60;i++) ctx.lineTo((i+1)*14,148-134*(historyRates[i+historyRates.length-60]||0)/peak);
+  ctx.strokeStyle='#55ebca';
+  ctx.lineWidth=4;
+  ctx.stroke();
+  ctx.lineTo(840,154);
+  ctx.lineTo(0,154);
+  ctx.fillStyle='#52eacb20';
+  ctx.fill();
+}
+plot();
+function translateCard(card){
+  const reveal=card.querySelector('.reveal');
+  const copyButton=card.querySelector('.copy');
+  const label=tr(reveal.getAttribute('aria-expanded')==='true'?'hide':'show');
+  reveal.title=label;
+  reveal.setAttribute('aria-label',label);
+  copyButton.textContent=tr(copyButton.dataset.state);
+  card.querySelector('a').title=tr('open');
+}
+function render() {
+  pending=false;
+  $('count').textContent=fmt(results.length);
+  $('save').disabled=!results.length;
+  $('list').replaceChildren();
+  const end=results.length-page*10;
+  for(let index=end-1;index>=Math.max(0,end-10);index--){
+    const hit=results[index];
+    const card=document.createElement('article');
+    card.innerHTML=`<div class="match-head">
+      <b></b><span><svg class="wallet-icon" aria-hidden="true"><use/></svg></span>
+      <button class="reveal" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="copy" data-state="copy" aria-live="polite"></button>
+    </div>
+    <a target="_blank" rel="noopener noreferrer"><span></span><strong></strong></a>
+    <div class="phrase" hidden></div>`;
+    card.querySelector('b').textContent='#'+String(index+1).padStart(3,'0');
+    card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
+    card.querySelector('.match-head span').append(hit.wallet);
+    const link=card.querySelector('a');
+    link.href='https://tonviewer.com/'+hit.address;
+    link.firstChild.textContent=hit.address.slice(0,-hit.ending.length);
+    link.lastChild.textContent=hit.ending;
+    const reveal=card.querySelector('.reveal');
+    const phrase=card.querySelector('.phrase');
+    reveal.onclick=()=>{
+      phrase.hidden=!phrase.hidden;
+      reveal.setAttribute('aria-expanded',String(!phrase.hidden));
+      phrase.replaceChildren();
+      if(!phrase.hidden) for(const line of hit.phrase.match(/(?:\S+\s*){12}/g)){
+        const row=document.createElement('code');
+        row.textContent=line.trim();
+        phrase.append(row);
+      }
+      translateCard(card);
+    };
+    const copyButton=card.querySelector('.copy');
+    copyButton.onclick=async()=>{
+      if(copyButton.dataset.state!=='copy') return;
+      copyButton.disabled=true;
+      try {
+        await navigator.clipboard.writeText(hit.phrase);
+        copyButton.dataset.state='copied';
+      } catch {
+        copyButton.dataset.state='denied';
+        if(phrase.hidden) reveal.click();
+      }
+      translateCard(card);
+      setTimeout(()=>{
+        copyButton.disabled=false;
+        copyButton.dataset.state='copy';
+        translateCard(card);
+      },1800);
+    };
+    translateCard(card);
+    $('list').append(card);
+  }
+  $('pages').hidden=results.length<=10;
+  $('page').textContent=(page+1)+' / '+Math.ceil(results.length/10);
+  $('prev').disabled=!page;
+  $('next').disabled=end<=10;
+}
+$('prev').onclick=()=>{page--;render()};
+$('next').onclick=()=>{page++;render()};
+$('save').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(results.map(r=>JSON.stringify(r)+'\n'),{type:'application/x-ndjson'}));
+  link.download='wallets_browser_'+Date.now()+'.jsonl';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+};
+function update() {
+  const now=performance.now();
+  const seconds=Math.floor((now-start)/1000);
+  $('clock').textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  $('total').textContent=fmt(attempts);
+  const rate=Math.round((attempts-previous)*1000/Math.max(1,now-last));
+  $('rate').textContent=fmt(rate);
+  previous=attempts;
+  last=now;
+  historyRates.push(rate);
+  if(historyRates.length>60) historyRates.shift();
+  plot();
+  estimate();
+  if(pending && !page && !$('list').querySelector('[aria-expanded="true"],button:disabled')) render();
+}
+function stop(error='') {
+  for(const w of workers.splice(0)) w.terminate();
+  clearInterval(timer);
+  estimate();
+  for(const c of controls) c.disabled=false;
+  statusKey=error?'error':'stopped';
+  errorKey=error;
+  showStatus();
+  $('total').textContent=fmt(attempts);
+  $('rate').textContent='0';
+  $('toggle').className='';
+
+  render();
+}
+function failed(){stop('failed')}
+$('toggle').onclick=()=>{
+  if(workers.length) return stop();
+  configure();
+  if(errorKey) return;
+  const mode=$('mode').value;
+  engine='';
+  updateProbability();
+  for(const c of controls) c.disabled=true;
+  statusKey='running';
+  showStatus();
+  $('toggle').className='stop';
+
+  for(const id of ['W5R1','WalletTg','rate','total']) $(id).textContent='0';
+  $('clock').textContent='00:00:00';
+  attempts=previous=page=historyRates.length=0;
+  start=last=performance.now();
+  render();
+  plot();
+  timer=setInterval(update,1000);
+  try {
+    if(!crypto.subtle) return failed();
+    for(let i=0;i<Number($('threads').value);i++){
+      const w=new Worker('./search.js');
+      workers.push(w);
+      w.onerror=()=>{if(workers.includes(w)) failed()};
+      w.onmessage=({data})=>{
+        if(!workers.includes(w)) return;
+        if(data.error) return failed();
+        if(data.engine){engine=data.engine;showStatus();return}
+        attempts+=data.attempts;
+        for(const hit of data.hits){
+          if(trackTargets){
+            const seen=done[hit.wallet];
+            if(hit.matches.every(x=>seen.has(x))) continue;
+            hit.matches.forEach(x=>seen.add(x));
+          }
+          results.push(hit);
+          $(hit.wallet).textContent=Number($(hit.wallet).textContent)+1;
+          $('count').textContent=fmt(results.length);
+          $('save').disabled=false;
+          pending=true;
+        }
+        if(trackTargets && data.hits.length){
+          updateProbability();
+          progress();
+          if(kinds.every(kind=>done[kind].size===targets.length)){
+            stop();
+            statusKey='complete';
+            showStatus();
+          }
+        }
+      };
+      w.postMessage({kinds,mode,targets,trackTargets});
+    }
+  } catch {failed()}
+};

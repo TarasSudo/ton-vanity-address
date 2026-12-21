@@ -1,0 +1,13 @@
+*
+!/.gitignore
+!/README.md
+!/english.txt
+!/seeds.cpp
+!/browser/
+!/browser/index.html
+!/browser/style.css
+!/browser/ui.js
+!/browser/worker.js
+!/browser/batch.cpp
+!/browser/package.json
+!/browser/package-lock.json
