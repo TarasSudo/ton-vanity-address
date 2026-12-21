@@ -1,0 +1,64 @@
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 80% 0,#112b36,transparent 52%),#090f18;color:#eef5ff;margin:0;font:15px/1.5 "Segoe UI",Arial,sans-serif;min-height:100vh}
+header,main{width:min(100% - 32px,990px);margin:auto}header,.row,.input{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{height:82px;border-bottom:1px solid #243343;font-size:20px;letter-spacing:-.6px}i,em{font-style:normal;color:#50ebcb}i{font-size:30px;vertical-align:middle}
+header span,#state{font-size:13px;color:#62efd2;letter-spacing:0}h1{font-size:clamp(32px,5vw,46px);margin:34px 0 0;letter-spacing:-1.6px}
+p,small,.row>span,.input span,.speed{color:#a0b1c7}p{margin:4px 0 24px}h2{font-size:20px;margin:0}
+.grid{display:grid;grid-template-columns:1fr 1.14fr;gap:18px}section{background:#111c2bf5;border:1px solid #27384b;border-radius:21px;padding:26px;min-width:0}
+label{font-weight:600;display:block;margin-bottom:7px}select,.input,button{border:1px solid #32455b;background:#0b1421;color:inherit;padding:12px 14px;width:100%;border-radius:11px;font-size:16px}
+textarea{resize:vertical;font:bold 19px/1.4 monospace;background:transparent;color:#63f0d2;min-width:0;width:100%;border:0;outline:none}.input{align-items:baseline}.input:focus-within{border-color:#63f0d2}
+small{display:block;margin:6px 0 18px}select{margin-bottom:20px}button{cursor:pointer;font-weight:600;background:#5deacb;color:#082523;border:none}button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:default}
+#toggle.stop{background:#ffac99}#error{color:#ffac99}#state{background:#163736;border-radius:30px;padding:5px 12px}
+.speed{margin:18px 0 0}.speed strong{font-size:52px;letter-spacing:-2px;color:white}canvas{display:block;width:100%;height:86px;margin:8px 0 22px}
+.stats .row:not(:first-child),article{border-top:1px solid #263649;padding:14px 0}.stats{font-variant-numeric:tabular-nums}
+.results{margin:18px 0 40px}.results button{width:auto;background:#1b3541;color:#67efd5;font-size:14px}.results p{font-size:13px;margin:14px 0 0}article{margin-top:15px}code{overflow-wrap:anywhere;display:block;font-size:15px;margin:8px 0}summary{cursor:pointer;color:#68d6ff}details{overflow-wrap:anywhere}[hidden]{display:none}
+@media(max-width:700px){.grid{grid-template-columns:1fr}section{padding:18px}header{height:58px}h1{margin-top:18px}body{font-size:14px}.results button{padding:10px;font-size:13px}h2{font-size:17px}.stats .row{flex-wrap:wrap}}
+.tabs{display:flex;padding:4px;background:#0b1421;border-radius:14px;margin-bottom:18px}
+.tabs button{background:transparent;color:#a0b1c7;padding:10px 4px;font-size:15px}
+.tabs button[aria-pressed=true]{background:#203b49;color:#67efd5}
+.guide{margin-top:18px;background:#111c2b;padding:18px 24px;border-radius:16px;border:1px solid #27384b}
+.guide p{margin:14px 0 0}.guide code{display:inline;color:#67efd5}
+progress{accent-color:#50ebcb;width:100%;height:10px;margin-bottom:8px}
+#progress label span{float:right;color:#67efd5;font-weight:400}
+#progress p{margin:12px 0;font-size:14px}
+#engine{margin:0 0 12px}
+.privacy{border:1px solid #286556;border-radius:16px;background:#102d2b;padding:16px 20px;margin-bottom:20px;color:#c4e8e1}
+.privacy strong{color:#67efd5;font-size:17px;display:block;margin-bottom:4px}
+.privacy strong:before{content:"✓";margin-right:9px}
+article a{color:#73d6ff;text-underline-offset:4px}
+article a:after{content:" ↗"}
+article a:hover{color:#66f5d9}
+header>span{margin-left:auto}
+header strong span{font:inherit;color:inherit}
+#language{width:auto;margin:0;padding:8px 10px;font-size:14px}
+@media(max-width:470px){header>span{display:none}header strong{font-size:17px}#language{max-width:118px}.results .row{flex-wrap:wrap}}
+.eta b{color:#67efd5;white-space:nowrap}.stats .eta{padding-bottom:0}.eta+small{margin-bottom:10px}
+.match-head{display:flex;align-items:center;gap:10px;font-size:14px;margin-bottom:9px}
+.match-head b{font:600 14px monospace;color:#69efd4}
+.match-head span{color:#bdcde2;font-weight:600}
+.match-head button{height:36px;padding:0 12px;display:grid;place-items:center;font-size:13px}
+.match-head .reveal{margin-left:auto;width:36px;padding:0;background:#203044;color:#b7cce5}
+.match-head .reveal[aria-expanded=true]{color:#67efd5;outline:1px solid}
+.match-head .copy:disabled{opacity:1}
+.match-head .copy[data-state=denied]{color:#ffac99}
+article a{display:flex;align-items:baseline;font:15px/1.6 monospace;text-decoration:none;max-width:100%}
+article a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+article a strong{color:#67efd5}
+article a:after{margin-left:6px}
+article a:hover{text-decoration:underline}
+.phrase{padding:6px 12px;margin-top:10px;background:#0b1421;border-radius:10px}
+@media(max-width:480px){.match-head{gap:6px;font-size:12px}.match-head button{font-size:12px;padding:0 7px}.match-head b{font-size:12px}.match-head span{min-width:0}.match-head .copy{max-width:42%}}
+.symbols{position:absolute}
+.wallet-icon{width:19px;height:19px;vertical-align:middle;margin-right:6px}
+.match-head span{white-space:nowrap}
+.match-head .wallet-icon{width:22px;height:22px}
+@media(max-width:390px){.match-head .wallet-icon{width:17px;height:17px;margin-right:4px}.match-head{gap:4px}.match-head .copy{padding:0 4px}.match-head .reveal{width:30px}}
+.match-head span:has(use[href="#logo-W5R1"]),span[data-kind="W5R1"],[data-kind="W5R1"] label{color:#60efc4}
+.match-head span:has(use[href="#logo-WalletTg"]),span[data-kind="WalletTg"],[data-kind="WalletTg"] label{color:#80caff}
+[data-kind="WalletTg"] progress{accent-color:#38aeeb}
+.tabs[hidden]{display:none}
+
+.github{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:10px;border:1px solid #32455b;color:#edf5ff;text-decoration:none;font:600 14px/18px "Segoe UI",sans-serif;letter-spacing:0}
+.github:hover,.github:focus-visible{border-color:#62efd2;background:#183641}
+.github span{font:600 14px monospace}
+@media(max-width:470px){header{gap:6px}.github{margin-left:auto;padding:7px}.github span{display:none}#language{padding:7px 4px;font-size:13px}header strong{font-size:15px}}
+@media(max-width:360px){header strong i{display:none}}
