@@ -56,3 +56,9 @@ article a:hover{text-decoration:underline}
 .match-head span:has(use[href="#logo-WalletTg"]),span[data-kind="WalletTg"],[data-kind="WalletTg"] label{color:#80caff}
 [data-kind="WalletTg"] progress{accent-color:#38aeeb}
 .tabs[hidden]{display:none}
+
+.github{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:10px;border:1px solid #32455b;color:#edf5ff;text-decoration:none;font:600 14px/18px "Segoe UI",sans-serif;letter-spacing:0}
+.github:hover,.github:focus-visible{border-color:#62efd2;background:#183641}
+.github span{font:600 14px monospace}
+@media(max-width:470px){header{gap:6px}.github{margin-left:auto;padding:7px}.github span{display:none}#language{padding:7px 4px;font-size:13px}header strong{font-size:15px}}
+@media(max-width:360px){header strong i{display:none}}

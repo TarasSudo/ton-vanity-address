@@ -1,5 +1,7 @@
 # TON Vanity Address Finder
 
+[Open the live site](https://tarassudo.github.io/ton-vanity-address/) · [Review the published files](https://github.com/TarasSudo/ton-vanity-address/tree/gh-pages)
+
 Generate new W5R1 and WalletTg addresses with custom endings in a browser. Choose up to ten endings, case matching and the number of workers. The interface supports English and Ukrainian.
 
 ## Build locally

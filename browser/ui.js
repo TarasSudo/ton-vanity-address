@@ -8,6 +8,7 @@ let language='en';
 const copy={
   running:['Searching','Пошук триває'],
   stopped:['Stopped','Зупинено'],
+  capped:['500 matches reached','Знайдено 500 гаманців'],
   complete:['All targets found','Усі цілі знайдено'],
   error:['Error','Помилка'],
   failed:['Check HTTPS and Web Crypto support.','Перевірте підтримку Web Crypto та доступ через HTTPS.'],
@@ -136,6 +137,8 @@ for(const id of ['prefix','minimum','mode','wallet']) $(id).onchange=configure;
 const maxThreads = Math.min(32,navigator.hardwareConcurrency || 4);
 for(let i=1;i<=maxThreads;i++) $('threads').add(new Option(i,i));
 $('threads').value = Math.ceil(maxThreads/2);
+const matchLimit = 500;
+let runMatches = 0;
 const results = [], workers = [], historyRates = [];
 let start, timer, attempts, previous, last, page=0, pending=false;
 const fmt = n => n.toLocaleString(language);
@@ -288,6 +291,7 @@ $('toggle').onclick=()=>{
 
   for(const id of ['W5R1','WalletTg','rate','total']) $(id).textContent='0';
   $('clock').textContent='00:00:00';
+  runMatches=0;
   attempts=previous=page=historyRates.length=0;
   start=last=performance.now();
   render();
@@ -311,19 +315,22 @@ $('toggle').onclick=()=>{
             hit.matches.forEach(x=>seen.add(x));
           }
           results.push(hit);
+          runMatches++;
           $(hit.wallet).textContent=Number($(hit.wallet).textContent)+1;
           $('count').textContent=fmt(results.length);
           $('save').disabled=false;
           pending=true;
+          if(runMatches===matchLimit) break;
         }
         if(trackTargets && data.hits.length){
           updateProbability();
           progress();
-          if(kinds.every(kind=>done[kind].size===targets.length)){
-            stop();
-            statusKey='complete';
-            showStatus();
-          }
+        }
+        const complete=trackTargets && kinds.every(kind=>done[kind].size===targets.length);
+        if(runMatches===matchLimit || complete){
+          stop();
+          statusKey=runMatches===matchLimit?'capped':'complete';
+          showStatus();
         }
       };
       w.postMessage({kinds,mode,targets,trackTargets});
