@@ -21,23 +21,6 @@
 <main>
 <h1 data-uk="Підбір закінчення адреси">Find a custom wallet address</h1>
 <p data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
-<details class="faq">
-<summary data-uk="FAQ · Як працює пошук і як перевірити приватність?">FAQ · How does search work? Can I verify privacy?</summary>
-<h3 data-uk="Чому адреси 0x однакові?">Why do networks share a 0x address?</h3>
-<p data-uk="Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain та Optimism використовують ту саму адресу для одного ключа. Баланси та комісії окремі. Кожен запуск створює нові фрази. Для Bitcoin і Litecoin обрано Taproot, для Zcash — прозору t1, для Bitcoin Cash — CashAddr. Перевірте підтримку в застосунку.">Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same address for a given key. Balances and fees are separate. Each run creates fresh phrases. Check wallet support for Bitcoin and Litecoin Taproot, Zcash transparent t1 and Bitcoin Cash CashAddr.</p>
-<h3 data-uk="Де зберігаються seed-фрази?">Where are seed phrases stored?</h3>
-<p data-uk="Браузер генерує фрази на вашому пристрої. Сайт тримає результати в пам’яті вкладки й не надсилає фрази на сервер. Зберігається лише вибір мови. Експорт записує фрази відкритим текстом у JSONL, а копіювання додає їх у буфер обміну.">Your browser generates phrases on your device. This site keeps results in tab memory and sends no seed phrases to the server. Only the language preference is saved automatically. Export writes plaintext phrases to JSONL and copying puts them on your clipboard.</p>
-<h3 data-uk="Для власної впевненості підбір гаманця можна робити офлайн">For peace of mind, you can search for a wallet address offline</h3>
-<p data-uk="Спочатку завантажте сторінку й дочекайтеся статусу «Готово».">First, load the page and wait for Ready.</p>
-<ol>
-<li data-uk="Вимкніть інтернет і залиште вкладку відкритою.">Disconnect from the internet and keep the tab open.</li>
-<li data-uk="Виберіть блокчейн, введіть закінчення й почніть пошук.">Choose a blockchain, enter an ending and start the search.</li>
-<li data-uk="Збережіть результат у форматі JSONL на ноутбук або смартфон.">Save the results as a JSONL file on your laptop or phone.</li>
-<li data-uk="Закрийте браузер. Увімкніть інтернет. :)">Close the browser. Reconnect to the internet. :)</li>
-</ol>
-<h3 data-uk="Як перевірити код?">How can I check the code?</h3>
-<p data-uk="Відкрийте вкладку Network у засобах розробника й запустіть пошук. Можна зібрати сайт із GitHub або попросити ШІ перевірити код і залежності на передачу чи збереження ключів. Давайте ШІ лише публічний код. Висновок ШІ не гарантує безпеки. Посилання на оглядач відкриває публічну адресу на сторонньому сайті.">Open the Network panel in developer tools and start a search. You can build from GitHub or ask AI to review the code and dependencies for key storage or transmission. Share only public code with AI. An AI review cannot guarantee security. Explorer links disclose the public address to a third party.</p>
-</details>
 <div class="grid">
 <section>
 <span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейни">Blockchains</span>
@@ -94,6 +77,23 @@
 <p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції.">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet.</span></p>
 <p data-uk="Інші мережі · 12 слів BIP39. Звірте адресу в сумісному застосунку за шляхом із JSONL.">Other networks use 12 BIP39 words. Verify the address in a compatible wallet using the path in your JSONL export.</p>
 <p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. До зміни ключа гаманцем керують перші 12 слів, після неї — другі 12. Для розгортання та зміни ключа потрібен сумісний інструмент WalletTg з підтримкою rotation mnemonic. Перевірте підтримку та адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. The first 12 words control the wallet until the key is rotated, then the second 12 do. Deployment and key rotation require a separate WalletTg tool supporting rotation mnemonics. Verify compatibility and the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
+</details>
+<details class="guide faq">
+<summary data-uk="FAQ · Як працює пошук і як перевірити приватність?">FAQ · How does search work? Can I verify privacy?</summary>
+<h3 data-uk="Чому адреси 0x однакові?">Why do networks share a 0x address?</h3>
+<p data-uk="Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain та Optimism використовують ту саму адресу для одного ключа. Баланси та комісії окремі. Кожен запуск створює нові фрази. Для Bitcoin і Litecoin обрано Taproot, для Zcash — прозору t1, для Bitcoin Cash — CashAddr. Перевірте підтримку в застосунку.">Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same address for a given key. Balances and fees are separate. Each run creates fresh phrases. Check wallet support for Bitcoin and Litecoin Taproot, Zcash transparent t1 and Bitcoin Cash CashAddr.</p>
+<h3 data-uk="Де зберігаються seed-фрази?">Where are seed phrases stored?</h3>
+<p data-uk="Браузер генерує фрази на вашому пристрої. Сайт тримає результати в пам’яті вкладки й не надсилає фрази на сервер. Зберігається лише вибір мови. Експорт записує фрази відкритим текстом у JSONL, а копіювання додає їх у буфер обміну.">Your browser generates phrases on your device. This site keeps results in tab memory and sends no seed phrases to the server. Only the language preference is saved automatically. Export writes plaintext phrases to JSONL and copying puts them on your clipboard.</p>
+<h3 data-uk="Для власної впевненості підбір гаманця можна робити офлайн">For peace of mind, you can search for a wallet address offline</h3>
+<p data-uk="Спочатку завантажте сторінку й дочекайтеся статусу «Готово».">First, load the page and wait for Ready.</p>
+<ol>
+<li data-uk="Вимкніть інтернет і залиште вкладку відкритою.">Disconnect from the internet and keep the tab open.</li>
+<li data-uk="Виберіть блокчейн, введіть закінчення й почніть пошук.">Choose a blockchain, enter an ending and start the search.</li>
+<li data-uk="Збережіть результат у форматі JSONL на ноутбук або смартфон.">Save the results as a JSONL file on your laptop or phone.</li>
+<li data-uk="Закрийте браузер. Увімкніть інтернет. :)">Close the browser. Reconnect to the internet. :)</li>
+</ol>
+<h3 data-uk="Як перевірити код?">How can I check the code?</h3>
+<p data-uk="Відкрийте вкладку Network у засобах розробника й запустіть пошук. Можна зібрати сайт із GitHub або попросити ШІ перевірити код і залежності на передачу чи збереження ключів. Давайте ШІ лише публічний код. Висновок ШІ не гарантує безпеки. Посилання на оглядач відкриває публічну адресу на сторонньому сайті.">Open the Network panel in developer tools and start a search. You can build from GitHub or ask AI to review the code and dependencies for key storage or transmission. Share only public code with AI. An AI review cannot guarantee security. Explorer links disclose the public address to a third party.</p>
 </details>
 <section class="results"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
 <p id="emptyNote" data-uk="Тут з’являться знайдені гаманці.">Matching wallets will appear here.</p>

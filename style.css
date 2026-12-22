@@ -62,8 +62,7 @@ article a:hover{text-decoration:underline}
 @media(max-width:470px){header{gap:6px}.github{margin-left:auto;padding:7px}.github span{display:none}#language{padding:7px 4px;font-size:13px}header strong{font-size:15px}}
 @media(max-width:360px){header strong i{display:none}}
 
-.faq{background:#102633;border:1px solid #254455;border-radius:14px;margin-bottom:18px;padding:14px 18px}
-.faq summary{color:#71ead5;font-weight:600}
+.guide+.guide{margin-top:10px}
 .faq h3{font-size:16px;margin-bottom:5px}
 .faq p,.faq ol{margin-bottom:6px;color:#c5d6e6}
 .hint-wrap{display:flex;align-items:center;gap:8px;margin-bottom:7px}
