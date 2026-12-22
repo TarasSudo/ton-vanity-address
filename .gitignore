@@ -11,3 +11,4 @@
 !/browser/batch.cpp
 !/browser/package.json
 !/browser/package-lock.json
+!/browser/gpu.js

@@ -1,3 +1,9 @@
+import {HDKey} from '@scure/bip32';
+import {base58} from '@scure/base';
+import {secp256k1} from '@noble/curves/secp256k1';
+import {keccak_256} from '@noble/hashes/sha3';
+import {bytesToHex} from '@noble/hashes/utils';
+import {gpuBatch} from './gpu.js';
 import sodium from 'libsodium-wrappers';
 import binary from './batch.wasm';
 import { ed25519 } from '@noble/curves/ed25519';
@@ -36,14 +42,22 @@ let getPublicKey = key => ed25519.getPublicKey(key);
 const masterKey=bytes('ed25519 seed');
 const pathInput = new Uint8Array(37);
 const pathView = new DataView(pathInput.buffer);
-function publicKey(seed) {
+function publicKey(seed, path=[44,607,0]) {
   let pair = hmac(sha512,masterKey,seed);
-  for (const index of [44,607,0]) {
+  for (const index of path) {
     pathInput.set(pair.subarray(0,32),1);
     pathView.setUint32(33,index+0x80000000);
     pair = hmac(sha512,pair.subarray(32),pathInput);
   }
   return getPublicKey(pair.subarray(0,32));
+}
+const ethPath="m/44'/60'/0'/0/0";
+function ethereum(seed){
+  const account=HDKey.fromMasterSeed(seed).derive(ethPath);
+  const point=secp256k1.ProjectivePoint.fromHex(account.publicKey);
+  const address=bytesToHex(keccak_256(point.toRawBytes(false).subarray(1)).slice(-20));
+  const checksum=bytesToHex(keccak_256(bytes(address)));
+  return '0x'+Array.from(address,(c,i)=>parseInt(checksum[i],16)>=8?c.toUpperCase():c).join('');
 }
 function friendly(hash) {
   const raw = join(new Uint8Array([81,0]),hash);
@@ -85,9 +99,18 @@ async function accelerator() {
   } catch {}
   return null;
 }
-self.onmessage = async ({data:{mode,targets,kinds,trackTargets}}) => {
+self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
   try {
-    const batch = await accelerator();
+    const size=gpu?(kinds[0]==='Ethereum'?128:2048):4;
+    const batch = gpu?await gpuBatch(size):await accelerator();
+    if(gpu){
+      const sample=Array.from({length:size},mnemonic);
+      const test=await batch(sample);
+      for(const i of [0,1,63,64,size-1]){
+        const expected=await derive(sample[i]);
+        if(!expected.every((v,j)=>v===test[i][j])) throw Error('GPU mismatch');
+      }
+    }
     try {
       await sodium.ready;
       const key=crypto.getRandomValues(new Uint8Array(32));
@@ -111,28 +134,43 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets}}) => {
       return found;
     }
     let attempts=0,last=performance.now();
-    postMessage({engine:batch?'WebAssembly SIMD':'Web Crypto'});
+    postMessage({engine:gpu?'WebGPU':batch?'WebAssembly SIMD':'Web Crypto'});
+    // Overlap the next GPU dispatch with address checks for the previous batch.
+    let phrases=Array.from({length:batch?size:1},mnemonic);
+    let pending=gpu?batch(phrases):null;
     while(true) {
-      const phrases=Array.from({length:batch?4:1},mnemonic);
-      const seeds=batch?batch(phrases):[await derive(phrases[0])];
+      const seeds=gpu?await pending:batch?batch(phrases):[await derive(phrases[0])];
+      const next=Array.from({length:batch?size:1},mnemonic);
+      if(gpu) pending=batch(next);
       const hits=[];
       for(let i=0;i<seeds.length;i++){
-        const pub=publicKey(seeds[i]);
+        const network=kinds[0];
+        const pub=network==='Ethereum'?null:network==='Solana'?publicKey(seeds[i],[44,501,0,0]):publicKey(seeds[i]);
         attempts++;
         for(const wallet of kinds){
           const remaining=active.get(wallet);
           if(!remaining.size) continue;
-          const address=wallet==='W5R1'?w5Address(pub):tgAddress(pub);
+          const address=wallet==='Ethereum'?ethereum(seeds[i]):
+            wallet==='Solana'?base58.encode(pub):wallet==='W5R1'?w5Address(pub):tgAddress(pub);
           const matched=matches(address,remaining);
           if(!matched.length) continue;
+          if(gpu){
+            const expected=await derive(phrases[i]);
+            if(!expected.every((v,j)=>v===seeds[i][j])) throw Error('GPU mismatch');
+          }
           const tg=wallet==='WalletTg';
           const hit={wallet,address,ending:address.slice(-matched[0].length),network:'mainnet',
             format:tg?'WalletTg-12+12':'BIP39-12',phrase:tg?phrases[i]+' '+mnemonic():phrases[i],
             activation:tg?'required':'app'};
+          if(wallet==='Ethereum'||wallet==='Solana'){
+            hit.path=wallet==='Ethereum'?ethPath:"m/44'/501'/0'/0'";
+            hit.activation='none';
+          }
           if(trackTargets) hit.matches=matched;
           hits.push(hit);
         }
       }
+      phrases=next;
       if(hits.length || performance.now()-last>=300) {
         postMessage({attempts,hits});
         attempts=0;

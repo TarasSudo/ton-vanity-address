@@ -2,11 +2,13 @@
   "name": "browser",
   "version": "1.0.0",
   "scripts": {
-    "build": "esbuild worker.js --bundle --loader:.wasm=binary --minify --outfile=search.js && esbuild ui.js --bundle --outfile=app.js"
+    "build": "esbuild worker.js --bundle --loader:.wasm=binary --loader:.cpp=text --minify --outfile=search.txt && esbuild ui.js --bundle --outfile=app.js"
   },
   "dependencies": {
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
+    "@scure/base": "1.2.6",
+    "@scure/bip32": "1.7.0",
     "esbuild": "0.25.12",
     "libsodium-wrappers": "0.7.15"
   },

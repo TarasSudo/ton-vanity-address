@@ -1,11 +1,44 @@
+import workerCode from './search.txt';
+const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
 const $ = id => document.getElementById(id);
-const controls = [$('wallet'),$('suffix'),$('mode'),$('threads')];
+const controls = [$('gpu'),$('wallet'),$('suffix'),$('mode'),$('threads')];
 controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
+const networks=document.querySelectorAll('[data-chain]');
+controls.push(...networks);
+let chain='TON';
+const inputs={TON:'_OK',Ethereum:'cafe',Solana:'SOL'};
+const alphabets={TON:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',Ethereum:'0123456789abcdefABCDEF',Solana:'123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'};
+function optionsFor(c){
+  return [...alphabets[chain]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
+}
+function chainHint(){
+  $('chainHint').hidden=chain==='TON';
+  $('hint').hidden=chain!=='TON';
+  if(chain!=='TON') $('chainHint').textContent=tr(chain);
+}
+for(const button of networks) button.onclick=()=>{
+  inputs[chain]=$('suffix').value;
+  chain=button.dataset.chain;
+  for(const option of networks) option.setAttribute('aria-pressed',String(option===button));
+  $('suffix').value=inputs[chain];
+  $('suffix').placeholder={TON:'_OK, BOT',Ethereum:'cafe, 123',Solana:'SOL, 123'}[chain];
+  $('preview').textContent=chain==='TON'?'UQ…':chain==='Ethereum'?'0x…':'…';
+  $('walletOptions').hidden=chain!=='TON';
+  useDictionary=false;
+  chainHint();
+  configure();
+};
 const words=dictionary.trim().split(/\s+/);
 let kinds, wordCount, engine='', statusKey='', errorKey='';
 let language='en';
+let gpuStatus='';
 const copy={
+  Ethereum:['1–9 hex characters (0–9, a–f, A–F). Case follows EIP-55.','1–9 символів (0–9, a–f, A–F). Регістр за EIP-55.'],
+  Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
+  warming:['Checking WebGPU… CPU search is running.','Перевірка WebGPU… Пошук на CPU триває.'],
+  active:['WebGPU active · matches verified on CPU','WebGPU працює · збіги перевіряє CPU'],
+  fallback:['WebGPU unavailable or failed the check. CPU search continues.','WebGPU недоступний або не пройшов перевірку. Пошук на CPU триває.'],
   running:['Searching','Пошук триває'],
   stopped:['Stopped','Зупинено'],
   capped:['500 matches reached','Знайдено 500 гаманців'],
@@ -15,7 +48,7 @@ const copy={
   invalid:['Use 1–9 valid characters per ending.','Введіть по 1–9 допустимих символів для кожного закінчення.'],
   limit:['Enter up to 10 endings.','Введіть щонайбільше 10 закінчень.'],
   stop:['■　Stop search','■　Зупинити'],
-  open:['Open in Tonviewer','Відкрити на Tonviewer'],
+  open:['Open explorer','Відкрити в оглядачі'],
   copy:['Copy seed','Копіювати seed'],
   copied:['✓ Copied','✓ Скопійовано'],
   denied:['Copy failed','Помилка копіювання'],
@@ -24,9 +57,11 @@ const copy={
   threads:['CPU threads','Потоки процесора']
 };
 const tr=key=>copy[key][language==='uk'?1:0];
+$('state').textContent='Ready';
 const labels=document.querySelectorAll('[data-uk]');
 for(const el of labels) el.dataset.en=el.textContent;
 function showStatus(){
+  $('gpuStatus').textContent=gpuStatus?tr(gpuStatus):'';
   $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
   $('error').textContent=errorKey?tr(errorKey):'';
   $('toggle').textContent=statusKey==='running'?tr('stop'):$('toggle').dataset[language];
@@ -47,7 +82,9 @@ function updateProbability(){
       }
       if(covered) continue;
       const letters=mode==='any'?(ending.match(/[a-z]/gi)||[]).length:0;
-      chance+=2**letters/64**ending.length;
+      if(chain==='TON') chance+=2**letters/64**ending.length;
+      else if(chain==='Ethereum') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
+      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c).length/58,1);
     }
     // Accumulate the union directly to retain precision at nine characters.
     probability+=(1-probability)*chance;
@@ -76,6 +113,7 @@ function translate(){
       (n==='3'?'All words · 3+ letters':n+'+ letters');
   }
   for(const card of $('list').children) translateCard(card);
+  chainHint();
   showStatus();
   $('count').textContent=fmt(results.length);
   $('total').textContent=fmt(attempts||0);
@@ -90,7 +128,8 @@ function progress(){
   $('summary').textContent=language==='uk'?'Слів у вибірці — '+fmt(wordCount)+'. Усього цілей — '+total+'.':
     fmt(wordCount)+' words · '+total+' targets';
   if(!useDictionary) $('summary').textContent=language==='uk'?'По одному збігу на кожну ціль · '+total:'One match per target · '+total;
-  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg']]){
+  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg'],['Ethereum','eth'],['Solana','sol']]){
+    if(!done[kind]) continue;
     const count=done[kind].size;
     $(id+'Count').textContent=fmt(count)+' / '+fmt(targets.length)+' · '+(100*count/targets.length).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
     $(id+'Bar').max=targets.length;
@@ -99,14 +138,14 @@ function progress(){
 }
 function configure(){
   const wallet=$('wallet').value;
-  kinds=wallet==='both'?['W5R1','WalletTg']:[wallet];
+  kinds=chain!=='TON'?[chain]:wallet==='both'?['W5R1','WalletTg']:[wallet];
   for(const item of document.querySelectorAll('[data-kind]')) item.hidden=!kinds.includes(item.dataset.kind);
-  $('tabs').hidden=$('suffix').value.trim()!=='taras';
+  $('tabs').hidden=chain!=='TON'||$('suffix').value.trim()!=='taras';
   $('filters').hidden=!useDictionary;
   $('manual').hidden=useDictionary;
   $('single').setAttribute('aria-pressed',String(!useDictionary));
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
-  done={W5R1:new Set(),WalletTg:new Set()};
+  done=Object.fromEntries(kinds.map(k=>[k,new Set()]));
   const entries=$('suffix').value.split(/[\s,;]+/).filter(Boolean);
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
   errorKey=useDictionary?'':entries.length>10?'limit':invalid?'invalid':'';
@@ -125,6 +164,17 @@ function configure(){
       if(mode==='lower'||mode==='any'||mode==='uniform') unique.add(target.toLowerCase());
       if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
     }
+  }
+  if(chain!=='TON'){
+    const allowed=x=>[...x].every(c=>optionsFor(c).length);
+    if(entries.some(x=>!allowed(mode==='lower'?x.toLowerCase():mode==='upper'?x.toUpperCase():x)
+      && !(mode==='uniform'&&(allowed(x.toLowerCase())||allowed(x.toUpperCase()))))){
+      errorKey=chain;
+      $('error').textContent=tr(chain);
+      $('progress').hidden=true;
+      return;
+    }
+    for(const x of unique) if(!allowed(x)) unique.delete(x);
   }
   targets=[...unique];
   wordCount=filtered.length;
@@ -149,6 +199,7 @@ $('language').onchange=()=>{
 };
 configure();
 translate();
+$('toggle').disabled=false;
 const ctx = document.querySelector('canvas').getContext('2d');
 function plot() {
   ctx.clearRect(0,0,840,154);
@@ -194,9 +245,14 @@ function render() {
     <div class="phrase" hidden></div>`;
     card.querySelector('b').textContent='#'+String(index+1).padStart(3,'0');
     card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
+    if(['Ethereum','Solana'].includes(hit.wallet)){
+      card.querySelector('.wallet-icon').remove();
+      card.querySelector('.match-head span').dataset.network=hit.wallet;
+    }
     card.querySelector('.match-head span').append(hit.wallet);
     const link=card.querySelector('a');
-    link.href='https://tonviewer.com/'+hit.address;
+    const explorer={Ethereum:'https://etherscan.io/address/',Solana:'https://explorer.solana.com/address/'};
+    link.href=(explorer[hit.wallet]||'https://tonviewer.com/')+hit.address;
     link.firstChild.textContent=hit.address.slice(0,-hit.ending.length);
     link.lastChild.textContent=hit.ending;
     const reveal=card.querySelector('.reveal');
@@ -267,6 +323,7 @@ function stop(error='') {
   clearInterval(timer);
   estimate();
   for(const c of controls) c.disabled=false;
+  gpuStatus='';
   statusKey=error?'error':'stopped';
   errorKey=error;
   showStatus();
@@ -282,14 +339,16 @@ $('toggle').onclick=()=>{
   configure();
   if(errorKey) return;
   const mode=$('mode').value;
+  $('eta').textContent='—';
   engine='';
   updateProbability();
   for(const c of controls) c.disabled=true;
+  gpuStatus=$('gpu').checked?'warming':'';
   statusKey='running';
   showStatus();
   $('toggle').className='stop';
 
-  for(const id of ['W5R1','WalletTg','rate','total']) $(id).textContent='0';
+  for(const id of ['W5R1','WalletTg','Ethereum','Solana','rate','total']) $(id).textContent='0';
   $('clock').textContent='00:00:00';
   runMatches=0;
   attempts=previous=page=historyRates.length=0;
@@ -299,14 +358,29 @@ $('toggle').onclick=()=>{
   timer=setInterval(update,1000);
   try {
     if(!crypto.subtle) return failed();
-    for(let i=0;i<Number($('threads').value);i++){
-      const w=new Worker('./search.js');
+    const threads=Number($('threads').value);
+    for(let i=0;i<threads+Number($('gpu').checked);i++){
+      const gpu=i===threads;
+      const w=new Worker(workerURL);
       workers.push(w);
-      w.onerror=()=>{if(workers.includes(w)) failed()};
+      function workerFailed(){
+        if(!workers.includes(w)) return;
+        if(!gpu) return failed();
+        workers.splice(workers.indexOf(w),1);
+        w.terminate();
+        gpuStatus='fallback';
+        showStatus();
+      }
+      w.onerror=workerFailed;
       w.onmessage=({data})=>{
         if(!workers.includes(w)) return;
-        if(data.error) return failed();
-        if(data.engine){engine=data.engine;showStatus();return}
+        if(data.error) return workerFailed();
+        if(data.engine){
+          if(gpu) gpuStatus='active';
+          else engine=data.engine;
+          showStatus();
+          return;
+        }
         attempts+=data.attempts;
         for(const hit of data.hits){
           if(trackTargets){
@@ -333,7 +407,63 @@ $('toggle').onclick=()=>{
           showStatus();
         }
       };
-      w.postMessage({kinds,mode,targets,trackTargets});
+      w.postMessage({gpu,kinds,mode,targets,trackTargets});
     }
   } catch {failed()}
 };
+const hints={
+  chain:['Choose one network per search. TON supports Telegram and W5R1, Ethereum uses hexadecimal addresses and Solana uses Base58.','Одна мережа на пошук. TON підтримує Telegram і W5R1, Ethereum має шістнадцяткові адреси, Solana використовує Base58.'],
+  wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
+  suffix:['Enter one ending for continuous search, or up to ten for one match per target.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль.'],
+  mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
+  minimum:['Counts letters only, excluding the prefix.', 'Рахує лише літери без префікса.'],
+  prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
+  threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
+  gpu:['Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.', 'Додаткове прискорення на відеокарті. Запуск триває кілька секунд, швидкість залежить від пристрою.'],
+  toggle:['Start locally or stop and keep matches in this tab.', 'Запускає пошук на пристрої або зупиняє зі збереженням збігів у вкладці.'],
+  tabs:['Search your own list or the English word list.','Шукайте за власним списком або англійським словником.'],
+  save:['Download all matches in this tab, including plaintext recovery phrases.', 'Завантажує всі збіги вкладки разом із відкритими фразами відновлення.']
+};
+const tip=document.createElement('div');
+tip.className='tip';
+tip.id='hint-popup';
+tip.role='tooltip';
+tip.hidden=true;
+document.body.append(tip);
+let currentHint;
+function hideHint(){
+  currentHint?.removeAttribute('aria-describedby');
+  currentHint=null;
+  tip.hidden=true;
+}
+function showHint(button,id){
+  hideHint();
+  currentHint=button;
+  button.setAttribute('aria-describedby',tip.id);
+  tip.textContent=hints[id][language==='uk'?1:0];
+  tip.hidden=false;
+  const rect=button.getBoundingClientRect();
+  tip.style.left=Math.max(10,Math.min(rect.left,innerWidth-tip.offsetWidth-10))+'px';
+  tip.style.top=(rect.bottom+tip.offsetHeight+10<innerHeight?rect.bottom+6:rect.top-tip.offsetHeight-6)+'px';
+}
+for(const id of Object.keys(hints)){
+  const target=document.querySelector('label[for="'+id+'"]') || (id==='gpu'?$('gpu').parentNode:$(id));
+  const wrap=document.createElement('div');
+  wrap.className='hint-wrap';
+  if(id==='tabs') wrap.classList.add('tab-help');
+  target.before(wrap);
+  const button=document.createElement('button');
+  button.className='info';
+  button.textContent='i';
+  button.setAttribute('aria-label','Info');
+  wrap.append(target,button);
+  button.onpointerenter=e=>{if(e.pointerType==='mouse')showHint(button,id)};
+  button.onpointerleave=e=>{if(e.pointerType==='mouse')hideHint()};
+  button.onfocus=()=>{if(button.matches(':focus-visible'))showHint(button,id)};
+  button.onblur=hideHint;
+  button.onclick=()=>showHint(button,id);
+}
+document.addEventListener('pointerdown',e=>{if(e.target!==currentHint)hideHint()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHint()});
+window.addEventListener('scroll',hideHint);
+window.addEventListener('resize',hideHint);
