@@ -165,6 +165,7 @@
     $("chain").append(label);
   }
   controls.push(...checks, $("source"), $("file"), $("fix"));
+  $("group").querySelector("summary").append(logo("Ethereum"));
   for (const name of evm) {
     const item = document.createElement("span");
     item.append(logo(name), name);
@@ -206,6 +207,17 @@
     for (const c of "_-") if (allowed.has(c)) parts.push(c);
     return parts.join(" ");
   }
+  function showIcons(names) {
+    const cased = names.filter((name) => lettersOf(name) !== base32);
+    const owners = { wallet: ["TON"], prefix: ["TON"], mode: cased.length < names.length ? cased : [] };
+    for (const coins of document.querySelectorAll(".coins")) {
+      const own = owners[coins.dataset.field] || [];
+      coins.hidden = !own.length;
+      coins.replaceChildren(...own.map(logo));
+      coins.title = own.map(display).join(", ");
+      coins.setAttribute("aria-label", coins.title);
+    }
+  }
   var mixed = (text) => {
     const [a, b] = [0, 1].map((odd) => [...text.toLowerCase()].map((c, i) => i % 2 === odd ? c : c.toUpperCase()).join(""));
     return a === text ? b : a;
@@ -216,6 +228,8 @@
     $("suffix").placeholder = suggested.join(", ");
     $("hint").textContent = tr("allowed") + " " + ranges(known);
     $("caseOptions").hidden = lowerOnly(names);
+    $("prefixOptions").hidden = !names.includes("TON");
+    showIcons(names);
     const letters = (x) => /[a-z]/i.test(x);
     const text = (useDictionary ? "" : entries.find(letters) || suggested.find(letters)) || "Word";
     const samples = { exact: text, any: mixed(text), lower: text.toLowerCase(), upper: text.toUpperCase(), uniform: text.toLowerCase() + " / " + text.toUpperCase() };
@@ -232,7 +246,7 @@
   var statusKey = "";
   var errorKey = "";
   var language = "en";
-  var gpuStatus = "";
+  var gpuActive = false;
   var copy = {
     all: ["All", "\u0423\u0441\u0456"],
     choose: ["Choose at least one network.", "\u0412\u0438\u0431\u0435\u0440\u0456\u0442\u044C \u0445\u043E\u0447\u0430 \u0431 \u043E\u0434\u043D\u0443 \u043C\u0435\u0440\u0435\u0436\u0443."],
@@ -250,9 +264,6 @@
     base32: ["Lowercase only \xB7 qpzry9x8gf2tvdw0s3jn54khce6mua7l", "\u041B\u0438\u0448\u0435 \u043C\u0430\u043B\u0456 \xB7 qpzry9x8gf2tvdw0s3jn54khce6mua7l"],
     Ethereum: ["1\u20139 hex characters (0\u20139, a\u2013f, A\u2013F). Case follows EIP-55.", "1\u20139 \u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432 (0\u20139, a\u2013f, A\u2013F). \u0420\u0435\u0433\u0456\u0441\u0442\u0440 \u0437\u0430 EIP-55."],
     Solana: ["1\u20139 Base58 characters. Excludes 0, O, I and lowercase L.", "1\u20139 \u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432 Base58. \u0412\u0438\u043A\u043B\u044E\u0447\u0435\u043D\u043E 0, O, I \u0442\u0430 \u043C\u0430\u043B\u0443 L."],
-    warming: ["Checking WebGPU\u2026 CPU search is running.", "\u041F\u0435\u0440\u0435\u0432\u0456\u0440\u043A\u0430 WebGPU\u2026 \u041F\u043E\u0448\u0443\u043A \u043D\u0430 CPU \u0442\u0440\u0438\u0432\u0430\u0454."],
-    active: ["WebGPU active \xB7 matches verified on CPU", "WebGPU \u043F\u0440\u0430\u0446\u044E\u0454 \xB7 \u0437\u0431\u0456\u0433\u0438 \u043F\u0435\u0440\u0435\u0432\u0456\u0440\u044F\u0454 CPU"],
-    fallback: ["WebGPU unavailable or failed the check. CPU search continues.", "WebGPU \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0438\u0439 \u0430\u0431\u043E \u043D\u0435 \u043F\u0440\u043E\u0439\u0448\u043E\u0432 \u043F\u0435\u0440\u0435\u0432\u0456\u0440\u043A\u0443. \u041F\u043E\u0448\u0443\u043A \u043D\u0430 CPU \u0442\u0440\u0438\u0432\u0430\u0454."],
     running: ["Searching", "\u041F\u043E\u0448\u0443\u043A \u0442\u0440\u0438\u0432\u0430\u0454"],
     stopped: ["Stopped", "\u0417\u0443\u043F\u0438\u043D\u0435\u043D\u043E"],
     capped: ["500 matches reached", "\u0417\u043D\u0430\u0439\u0434\u0435\u043D\u043E 500 \u0433\u0430\u043C\u0430\u043D\u0446\u0456\u0432"],
@@ -280,11 +291,10 @@
     $("error").textContent = errorKey && (errorKey !== "blank" || asked) ? tr(errorKey) + (errorKey === "badFile" && badEntry ? " \u2192 " + badEntry.slice(0, 24) : "") : "";
   }
   function showStatus() {
-    $("gpuStatus").textContent = gpuStatus ? tr(gpuStatus) : "";
     $("state").textContent = statusKey ? tr(statusKey) : $("state").dataset[language];
     showError();
     $("toggle").textContent = statusKey === "running" ? tr("stop") : $("toggle").dataset[language];
-    $("engine").textContent = engine ? engine + " \xB7 " + tr("threads") + " \xB7 " + $("threads").value : "";
+    $("engine").textContent = engine ? engine + " \xB7 " + tr("threads") + " \xB7 " + $("threads").value + (gpuActive ? " \xB7 WebGPU" : "") : "";
   }
   var probability = 0;
   var chances = {};
@@ -422,7 +432,10 @@
       }
       const name = document.createElement("b");
       name.textContent = note.names.map(display).join(", ");
-      row.append(name, " \u2014 " + parts.join("; "));
+      const coins = document.createElement("span");
+      coins.className = "note-coins";
+      coins.append(...note.names.map(logo));
+      row.append(coins, name, " \u2014 " + parts.join("; "));
       return row;
     }));
     $("fix").hidden = !autoFix && !notes.some((note) => note.fixable);
@@ -495,7 +508,7 @@
     counts = {};
     notes = [];
     const mode = caseMode();
-    const prefixes = !useDictionary ? [""] : $("prefix").value === "both" ? ["_", "-"] : [$("prefix").value];
+    const prefixes = !useDictionary || !selected.includes("TON") ? [""] : $("prefix").value === "both" ? ["_", "-"] : [$("prefix").value];
     const filtered = useDictionary ? entries.filter((x) => Math.max(1, x.replace(/^[_-]/, "").length) >= Number($("minimum").value)) : entries;
     const unique = /* @__PURE__ */ new Set();
     if (!errorKey) for (const word of filtered) {
@@ -578,6 +591,16 @@
   configure();
   translate();
   $("toggle").disabled = false;
+  (async () => {
+    let adapter;
+    try {
+      adapter = await navigator.gpu?.requestAdapter();
+    } catch {
+    }
+    if (adapter && !adapter.info?.isFallbackAdapter) return;
+    $("gpu").checked = false;
+    $("gpuOption").parentNode.hidden = true;
+  })();
   var ctx = document.querySelector("canvas").getContext("2d");
   function plot() {
     ctx.clearRect(0, 0, 840, 154);
@@ -740,7 +763,6 @@
     clearInterval(timer);
     estimate();
     for (const c of controls) c.disabled = false;
-    gpuStatus = "";
     statusKey = error ? "error" : "stopped";
     errorKey = error;
     showStatus();
@@ -763,7 +785,7 @@
     engine = "";
     startProbability();
     for (const c of controls) c.disabled = true;
-    gpuStatus = $("gpu").checked ? "warming" : "";
+    gpuActive = false;
     statusKey = "running";
     showStatus();
     $("toggle").className = "stop";
@@ -785,7 +807,7 @@
           if (!gpu) return failed();
           workers.splice(workers.indexOf(w), 1);
           w.terminate();
-          gpuStatus = "fallback";
+          gpuActive = false;
           showStatus();
         };
         const gpu = i === threads;
@@ -796,7 +818,7 @@
           if (!workers.includes(w)) return;
           if (data.error) return workerFailed();
           if (data.engine) {
-            if (gpu) gpuStatus = "active";
+            if (gpu) gpuActive = true;
             else engine = data.engine;
             showStatus();
             return;
@@ -847,7 +869,7 @@
     minimum: ["Minimum length of an entry, excluding a leading _ or -.", "\u041D\u0430\u0439\u043C\u0435\u043D\u0448\u0430 \u0434\u043E\u0432\u0436\u0438\u043D\u0430 \u0437\u0430\u043F\u0438\u0441\u0443 \u0431\u0435\u0437 \u043F\u043E\u0447\u0430\u0442\u043A\u043E\u0432\u043E\u0433\u043E _ \u0430\u0431\u043E -."],
     prefix: ["Add _ or - directly before each dictionary word.", "\u0414\u043E\u0434\u0430\u0454 _ \u0430\u0431\u043E - \u043F\u0435\u0440\u0435\u0434 \u0441\u043B\u043E\u0432\u043E\u043C \u0437\u0456 \u0441\u043B\u043E\u0432\u043D\u0438\u043A\u0430."],
     threads: ["More threads may speed up search and increase battery use.", "\u0411\u0456\u043B\u044C\u0448\u0435 \u043F\u043E\u0442\u043E\u043A\u0456\u0432 \u043C\u043E\u0436\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0438\u0442\u0438 \u043F\u043E\u0448\u0443\u043A \u0456 \u0437\u0431\u0456\u043B\u044C\u0448\u0438\u0442\u0438 \u0432\u0438\u0442\u0440\u0430\u0442\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0457."],
-    gpu: ["Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.", "\u0414\u043E\u0434\u0430\u0442\u043A\u043E\u0432\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0435\u043D\u043D\u044F \u043D\u0430 \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u0456. \u0417\u0430\u043F\u0443\u0441\u043A \u0442\u0440\u0438\u0432\u0430\u0454 \u043A\u0456\u043B\u044C\u043A\u0430 \u0441\u0435\u043A\u0443\u043D\u0434, \u0448\u0432\u0438\u0434\u043A\u0456\u0441\u0442\u044C \u0437\u0430\u043B\u0435\u0436\u0438\u0442\u044C \u0432\u0456\u0434 \u043F\u0440\u0438\u0441\u0442\u0440\u043E\u044E."],
+    gpu: ["Speeds up search with your graphics card. Turn it off if the device heats up or the screen lags. If the GPU fails, search continues on the CPU.", "\u041F\u0440\u0438\u0441\u043A\u043E\u0440\u044E\u0454 \u043F\u043E\u0448\u0443\u043A \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u043E\u044E. \u0412\u0438\u043C\u043A\u043D\u0456\u0442\u044C, \u044F\u043A\u0449\u043E \u043F\u0440\u0438\u0441\u0442\u0440\u0456\u0439 \u0433\u0440\u0456\u0454\u0442\u044C\u0441\u044F \u0430\u0431\u043E \u0435\u043A\u0440\u0430\u043D \u0433\u0430\u043B\u044C\u043C\u0443\u0454. \u042F\u043A\u0449\u043E \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u0430 \u043D\u0435 \u0441\u043F\u0440\u0430\u0446\u044E\u0454, \u043F\u043E\u0448\u0443\u043A \u0442\u0440\u0438\u0432\u0430\u0442\u0438\u043C\u0435 \u043D\u0430 \u043F\u0440\u043E\u0446\u0435\u0441\u043E\u0440\u0456."],
     eta: ["Based on your current speed. A match may come sooner or later.", "\u041E\u0446\u0456\u043D\u043A\u0430 \u0437\u0430 \u043F\u043E\u0442\u043E\u0447\u043D\u043E\u044E \u0448\u0432\u0438\u0434\u043A\u0456\u0441\u0442\u044E. \u0417\u0431\u0456\u0433 \u043C\u043E\u0436\u0435 \u0437\u2019\u044F\u0432\u0438\u0442\u0438\u0441\u044F \u0440\u0430\u043D\u0456\u0448\u0435 \u0430\u0431\u043E \u043F\u0456\u0437\u043D\u0456\u0448\u0435."],
     run: ["Search stops after 500 matches per run or when all list targets are found.", "\u041F\u043E\u0448\u0443\u043A \u0437\u0443\u043F\u0438\u043D\u0438\u0442\u044C\u0441\u044F \u043F\u0456\u0441\u043B\u044F 500 \u0437\u0431\u0456\u0433\u0456\u0432 \u0437\u0430 \u0437\u0430\u043F\u0443\u0441\u043A \u0430\u0431\u043E \u043A\u043E\u043B\u0438 \u0437\u043D\u0430\u0439\u0434\u0435\u043D\u043E \u0432\u0441\u0456 \u0446\u0456\u043B\u0456 \u0441\u043F\u0438\u0441\u043A\u0443."],
     tabs: ["Search your own list or the English word list.", "\u0428\u0443\u043A\u0430\u0439\u0442\u0435 \u0437\u0430 \u0432\u043B\u0430\u0441\u043D\u0438\u043C \u0441\u043F\u0438\u0441\u043A\u043E\u043C \u0430\u0431\u043E \u0430\u043D\u0433\u043B\u0456\u0439\u0441\u044C\u043A\u0438\u043C \u0441\u043B\u043E\u0432\u043D\u0438\u043A\u043E\u043C."],
@@ -886,6 +908,13 @@
     button.textContent = "i";
     button.setAttribute("aria-label", "Info");
     wrap.append(target, button);
+    if (["wallet", "prefix", "mode"].includes(id)) {
+      const coins = document.createElement("span");
+      coins.className = "coins";
+      coins.dataset.field = id;
+      coins.setAttribute("role", "img");
+      button.before(coins);
+    }
     button.onpointerenter = (e) => {
       if (e.pointerType === "mouse") showHint(button, id);
     };
@@ -898,6 +927,7 @@
     button.onblur = hideHint;
     button.onclick = () => showHint(button, id);
   }
+  showIcons(selection());
   document.addEventListener("pointerdown", (e) => {
     if (e.target !== currentHint) hideHint();
   });
