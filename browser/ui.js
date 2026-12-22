@@ -6,7 +6,9 @@ const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript
 import dictionary from '../english.txt';
 import large from '../english-large.txt';
 const $ = id => document.getElementById(id);
-const controls = [$('gpu'),$('wallet'),$('suffix'),$('mode'),$('threads')];
+const radios=[...document.querySelectorAll('.seg input')];
+const choice=name=>radios.find(x=>x.name===name&&x.checked).value;
+const controls = [$('gpu'),$('suffix'),$('threads'),...radios];
 controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
 const evm=Object.keys(networks).filter(name=>networks[name].format==='evm');
 const groups=Object.keys(networks).filter(name=>!evm.includes(name)||name==='Ethereum');
@@ -21,7 +23,9 @@ for(const name of groups){
   box.checked=name==='TON';
   box.onchange=configure;
   checks.push(box);
-  label.append(logo(name),display(name),box);
+  const title=document.createElement('span');
+  title.textContent=display(name);
+  label.append(box,logo(name),title);
   $('chain').append(label);
 }
 controls.push(...checks,$('source'),$('file'),$('fix'));
@@ -33,9 +37,53 @@ for(const name of evm){
 const base58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const base32='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 const alphabets={ton:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',evm:'0123456789abcdefABCDEF',sol:base58,base58,taproot:base32,cash:base32};
+// Endings to suggest. Only those that fit every selected network are shown.
+const examples={TON:['_OK','BOT','-TON'],Bitcoin:['sats','777','ace'],Ethereum:['C0FFEE','cafe','888'],Solana:['Sun','moon','777'],
+  TRON:['TRX','USDT','888'],Zcash:['ZEC','zk','777'],Dogecoin:['Doge','wow','777'],Litecoin:['ltc','777','ace'],'Bitcoin Cash':['cash','777','ace']};
+const commonExamples=['777','ace','cafe'];
+const selection=()=>checks.filter(box=>box.checked).map(box=>box.value);
+const lettersOf=name=>alphabets[networks[name].format];
+// Addresses in these formats have no uppercase letters, so letter case is not a choice.
+const lowerOnly=names=>names.length>0&&names.every(name=>lettersOf(name)===base32);
+const caseMode=()=>lowerOnly(selection())?'any':choice('mode');
+const shared=names=>[...alphabets.ton].filter(c=>names.every(name=>lettersOf(name).includes(c)));
+function suggest(names){
+  const allowed=shared(names);
+  const pool=[];
+  for(let i=0;i<3;i++) for(const name of names) pool.push(examples[name][i]);
+  return [...new Set([...pool,...commonExamples])].filter(x=>[...x].every(c=>allowed.includes(c))).slice(0,3);
+}
+// Compact ranges such as 1–9 A–H J–N, plus the symbols TON allows.
+function ranges(names){
+  const allowed=new Set(shared(names)),parts=[];
+  for(const line of ['0123456789','ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz']){
+    for(const run of [...line].map(c=>allowed.has(c)?c:' ').join('').split(/ +/)){
+      if(run) parts.push(run.length<3?[...run].join(' '):run[0]+'–'+run.at(-1));
+    }
+  }
+  for(const c of '_-') if(allowed.has(c)) parts.push(c);
+  return parts.join(' ');
+}
+// Alternating case that differs from the text itself whenever it has letters.
+const mixed=text=>{
+  const [a,b]=[0,1].map(odd=>[...text.toLowerCase()].map((c,i)=>i%2===odd?c:c.toUpperCase()).join(''));
+  return a===text?b:a;
+};
+// The suggestions, allowed characters and case samples follow the selected networks.
+function showGuidance(names,entries){
+  const known=names.length?names:['TON'];
+  const suggested=suggest(known);
+  $('suffix').placeholder=suggested.join(', ');
+  $('hint').textContent=tr('allowed')+' '+ranges(known);
+  $('caseOptions').hidden=lowerOnly(names);
+  const letters=x=>/[a-z]/i.test(x);
+  const text=(useDictionary?'':entries.find(letters)||suggested.find(letters))||'Word';
+  const samples={exact:text,any:mixed(text),lower:text.toLowerCase(),upper:text.toUpperCase(),uniform:text.toLowerCase()+' / '+text.toUpperCase()};
+  for(const input of radios) if(input.name==='mode') input.nextElementSibling.textContent=samples[input.value];
+}
 // How many characters of the alphabet satisfy c in the current case mode.
 function optionCount(c,format){
-  if($('mode').value!=='any') return 1;
+  if(caseMode()!=='any') return 1;
   const low=c.toLowerCase(),up=c.toUpperCase();
   return Number(alphabets[format].includes(low))+Number(up!==low&&alphabets[format].includes(up));
 }
@@ -69,6 +117,8 @@ const copy={
   complete:['All targets found','Усі цілі знайдено'],
   error:['Error','Помилка'],
   failed:['Check HTTPS and Web Crypto support.','Перевірте підтримку Web Crypto та доступ через HTTPS.'],
+  allowed:['Up to 9 characters:','До 9 символів:'],
+  blank:['Enter an ending for the address.','Введіть закінчення адреси.'],
   invalid:['Use 1–9 valid characters per ending.','Введіть по 1–9 допустимих символів для кожного закінчення.'],
   limit:['Enter up to 10 endings.','Введіть щонайбільше 10 закінчень.'],
   stop:['■　Stop search','■　Зупинити'],
@@ -85,14 +135,14 @@ $('state').textContent='Ready';
 const labels=document.querySelectorAll('[data-uk]');
 for(const el of labels) el.dataset.en=el.textContent;
 function showError(){
-  $('error').textContent=errorKey?tr(errorKey)+(errorKey==='badFile'&&badEntry?' → '+badEntry.slice(0,24):''):'';
+  $('error').textContent=errorKey&&(errorKey!=='blank'||asked)?tr(errorKey)+(errorKey==='badFile'&&badEntry?' → '+badEntry.slice(0,24):''):'';
 }
 function showStatus(){
   $('gpuStatus').textContent=gpuStatus?tr(gpuStatus):'';
   $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
   showError();
   $('toggle').textContent=statusKey==='running'?tr('stop'):$('toggle').dataset[language];
-  $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value:$('engine').dataset[language];
+  $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value:'';
 }
 let probability=0;
 // Chance per attempt for each network, split by ending length to keep precision.
@@ -100,7 +150,7 @@ let chances={};
 function chanceOf(ending,kind){
   const chain=groupOf(kind);
   const format=networks[chain].format;
-  const any=$('mode').value==='any';
+  const any=caseMode()==='any';
   if(chain==='TON') return (any?2**ending.replace(/[^a-z]/gi,'').length:1)/64**ending.length;
   if(format==='evm') return 1/16**ending.length/(any?1:2**ending.replace(/[0-9]/g,'').length);
   let chance=1;
@@ -176,6 +226,7 @@ function translate(){
     opt.textContent=language==='uk'?('Від '+n+' літер'):
       (n+'+ letters');
   }
+  showGuidance(selection(),endings());
   for(const card of $('list').children) translateCard(card);
   renderTabs();
   showStatus();
@@ -185,6 +236,9 @@ function translate(){
   estimate();
   progress();
 }
+const endings=()=>[...new Set($('suffix').value.split(/[\s,;]+/).filter(Boolean))];
+// An empty field is only reported once a search is requested.
+let asked=false;
 let useDictionary=false, trackTargets=false, targets={}, done={}, counts={};
 let custom=[], fileError='', badEntry='', notes=[], autoFix=false, activeTab='all';
 for(let n=1;n<=9;n++) $('minimum').add(new Option('',n));
@@ -233,6 +287,8 @@ function showNotes(){
 function progress(){
   $('progress').replaceChildren();
   showNotes();
+  // With one network and no list, the row above already shows the same count.
+  if(kinds.length<2&&!trackTargets) return;
   for(const kind of kinds){
     const row=document.createElement('div');
     row.className='tally';
@@ -271,8 +327,9 @@ function fit(unique,letters,mode){
 }
 function configure(){
   $('runCount').textContent='0';
-  const selected=checks.filter(box=>box.checked).map(box=>box.value);
-  const wallet=$('wallet').value;
+  const selected=selection();
+  const wallet=choice('wallet');
+  $('group').hidden=!selected.includes('Ethereum');
   $('walletOptions').hidden=!selected.includes('TON');
   $('tabs').hidden=$('suffix').value.trim()!=='taras';
   $('filters').hidden=!useDictionary;
@@ -281,13 +338,14 @@ function configure(){
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
   $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…':'…';
   const own=useDictionary && $('source').value==='custom';
-  const entries=useDictionary?(own?custom:lists[$('source').value]):[...new Set($('suffix').value.split(/[\s,;]+/).filter(Boolean))];
+  const entries=useDictionary?(own?custom:lists[$('source').value]):endings();
+  showGuidance(selected,entries);
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
   errorKey=!selected.length?'choose':own&&!entries.length?fileError||'file':
-    !useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
+    !useDictionary&&!entries.length?'blank':!useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
   trackTargets=useDictionary || entries.length>1;
   kinds=[];targets={};done={};counts={};notes=[];
-  const mode=$('mode').value;
+  const mode=caseMode();
   const prefixes=!useDictionary?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
   const filtered=useDictionary?entries.filter(x=>Math.max(1,x.replace(/^[_-]/,'').length)>=Number($('minimum').value)):entries;
   const unique=new Set();
@@ -319,14 +377,16 @@ function configure(){
   showError();
   progress();
 }
-$('suffix').oninput=configure;
+$('suffix').oninput=()=>{asked=false;configure()};
 $('fix').onclick=()=>{autoFix=!autoFix;configure()};
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
 $('single').onclick=()=>{useDictionary=false;configure()};
-for(const id of ['prefix','minimum','mode','wallet']) $(id).onchange=configure;
+for(const input of [$('prefix'),$('minimum'),...radios]) input.onchange=configure;
 const maxThreads = Math.min(32,navigator.hardwareConcurrency || 4);
-for(let i=1;i<=maxThreads;i++) $('threads').add(new Option(i,i));
+$('threads').max = maxThreads;
 $('threads').value = Math.ceil(maxThreads/2);
+$('threads').oninput=()=>{$('threadCount').textContent=$('threads').value+' / '+maxThreads};
+$('threads').oninput();
 const matchLimit = 500;
 let runMatches = 0;
 const results = [], workers = [], historyRates = [];
@@ -370,6 +430,8 @@ function translateCard(card){
   if(card.querySelector('a').hasAttribute('href')) card.querySelector('a').title=tr('open');
 }
 function renderTabs(){
+  $('emptyNote').hidden=results.length>0;
+  $('resultNote').hidden=$('resultTabs').hidden=!results.length;
   const totals=new Map([['all',results.length]]);
   for(const hit of results){
     const name=groupOf(hit.wallet);
@@ -507,9 +569,11 @@ function stop(error='') {
 function failed(){stop('failed')}
 $('toggle').onclick=()=>{
   if(workers.length) return stop();
+  asked=true;
   configure();
+  if(errorKey==='blank') $('suffix').focus();
   if(errorKey) return;
-  const mode=$('mode').value;
+  const mode=caseMode();
   $('eta').textContent='—';
   engine='';
   startProbability();
@@ -591,14 +655,15 @@ $('toggle').onclick=()=>{
 const hints={
   chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
   wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
-  suffix:['Enter one ending for continuous search, or up to ten for one match per target.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль.'],
+  suffix:['Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль. Розділяйте їх комами, пробілами або новими рядками.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
   source:['english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.', 'english.txt містить поширені слова. ENABLE — великий словник із рідкісними словами. Власний TXT читається на пристрої, повтори рахуються один раз.'],
   minimum:['Minimum length of an entry, excluding a leading _ or -.', 'Найменша довжина запису без початкового _ або -.'],
   prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
   threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
   gpu:['Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.', 'Додаткове прискорення на відеокарті. Запуск триває кілька секунд, швидкість залежить від пристрою.'],
-  toggle:['Start locally or stop and keep matches in this tab.', 'Запускає пошук на пристрої або зупиняє зі збереженням збігів у вкладці.'],
+  eta:['Based on your current speed. A match may come sooner or later.','Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.'],
+  run:['Search stops after 500 matches per run or when all list targets are found.','Пошук зупиниться після 500 збігів за запуск або коли знайдено всі цілі списку.'],
   tabs:['Search your own list or the English word list.','Шукайте за власним списком або англійським словником.'],
   save:['Download all matches in this tab, including plaintext recovery phrases.', 'Завантажує всі збіги вкладки разом із відкритими фразами відновлення.']
 };
@@ -625,7 +690,7 @@ function showHint(button,id){
   tip.style.top=(rect.bottom+tip.offsetHeight+10<innerHeight?rect.bottom+6:rect.top-tip.offsetHeight-6)+'px';
 }
 for(const id of Object.keys(hints)){
-  const target=document.querySelector('label[for="'+id+'"]') || (id==='gpu'?$('gpu').parentNode:$(id));
+  const target=document.querySelector('[data-hint="'+id+'"],label[for="'+id+'"]') || (id==='gpu'?$('gpu').parentNode:$(id));
   const wrap=document.createElement('div');
   wrap.className='hint-wrap';
   if(id==='tabs') wrap.classList.add('tab-help');
