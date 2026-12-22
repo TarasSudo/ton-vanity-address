@@ -57,7 +57,7 @@
 <small id="hint" data-uk="Розділяйте комами, пробілами або новими рядками. По 1–9 символів (A–Z, a–z, 0–9, _ або -).">Separate with commas, spaces or new lines. Use 1–9 characters each (A–Z, a–z, 0–9, _ or -).</small></div>
 <div id="filters" hidden>
 <label for="source" data-uk="Джерело слів">Word source</label>
-<select id="source"><option value="builtin">english.txt · 2 048</option><option value="custom" data-uk="Мій файл .txt">My .txt file</option></select>
+<select id="source"><option value="builtin">english.txt · 2 048</option><option value="large" data-uk="ENABLE · 105 145 слів">ENABLE · 105,145 words</option><option value="custom" data-uk="Мій файл .txt">My .txt file</option></select>
 <div id="upload" hidden><input id="file" type="file" accept=".txt,text/plain">
 <small data-uk="Локальний TXT · по одному закінченню в рядку або через кому. 1–9 символів.">Local TXT · one ending per line or comma-separated. 1–9 characters.</small></div>
 <label for="minimum" data-uk="Мінімум літер">Minimum letters</label>
@@ -65,7 +65,7 @@
 <label for="prefix" data-uk="Символ перед словом">Prefix</label>
 <select id="prefix"><option value="" data-uk="Без символу">No prefix</option><option>_</option><option>-</option><option value="both" data-uk="Обидва варіанти · _ або -">Both · _ or -</option></select>
 </div>
-<small id="chainHint"></small><label for="mode" data-uk="Регістр">Letter case</label>
+<div id="chainHint" role="status"></div><button id="fix" type="button" hidden></button><label for="mode" data-uk="Регістр">Letter case</label>
 <select id="mode"><option value="exact" data-uk="Як введено">As entered</option><option value="any" data-uk="Будь-який">Any case</option><option value="uniform" data-uk="Лише малі або лише великі">All lowercase or all uppercase</option><option value="lower" data-uk="Лише малі">Lowercase only</option><option value="upper" data-uk="Лише великі">Uppercase only</option></select>
 <label for="threads" data-uk="Потоки процесора">CPU threads</label>
 <select id="threads"></select>
@@ -89,7 +89,7 @@
 <details class="guide"><summary data-uk="Як активувати гаманець?">How do I activate a wallet?</summary>
 <p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції.">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet.</span></p>
 <p data-uk="Інші мережі · 12 слів BIP39. Звірте адресу в сумісному застосунку за шляхом із JSONL.">Other networks use 12 BIP39 words. Verify the address in a compatible wallet using the path in your JSONL export.</p>
-<p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. Для розгортання та зміни ключа потрібен сумісний інструмент WalletTg з підтримкою rotation mnemonic. Перевірте підтримку та адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. Deployment and key rotation require a separate WalletTg tool supporting rotation mnemonics. Verify compatibility and the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
+<p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. До зміни ключа гаманцем керують перші 12 слів, після неї — другі 12. Для розгортання та зміни ключа потрібен сумісний інструмент WalletTg з підтримкою rotation mnemonic. Перевірте підтримку та адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. The first 12 words control the wallet until the key is rotated, then the second 12 do. Deployment and key rotation require a separate WalletTg tool supporting rotation mnemonics. Verify compatibility and the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
 </details>
 <section class="results"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
 <p data-uk="Результати зберігаються у вкладці до її закриття або оновлення. Адреси зі стрілкою відкриваються в оглядачі. Оглядач отримає публічну адресу. До активації історія може бути порожньою.">Matches stay in this tab until you reload or close it. Addresses marked ↗ open in a public explorer and share the address with it. Transaction history may be empty before activation.</p>
