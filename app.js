@@ -145,7 +145,7 @@
   var radios = [...document.querySelectorAll(".seg input")];
   var choice = (name) => radios.find((x) => x.name === name && x.checked).value;
   var controls = [$("gpu"), $("suffix"), $("threads"), ...radios];
-  controls.push($("minimum"), $("prefix"), $("single"), $("dictionary"));
+  controls.push($("minimum"), $("single"), $("dictionary"));
   var evm = Object.keys(networks).filter((name) => networks[name].format === "evm");
   var groups = Object.keys(networks).filter((name) => !evm.includes(name) || name === "Ethereum");
   var display = (name) => name === "Ethereum" ? "EVM" : name;
@@ -224,7 +224,7 @@
   };
   function showGuidance(names, entries) {
     const known = names.length ? names : ["TON"];
-    const suggested = suggest(known);
+    const suggested = [...new Set(suggest(known).map((x) => choice("prefix") ? x.replace(/^[_-]/, "") : x))];
     $("suffix").placeholder = suggested.join(", ");
     $("hint").textContent = tr("allowed") + " " + ranges(known);
     $("caseOptions").hidden = lowerOnly(names);
@@ -495,7 +495,8 @@
     $("manual").hidden = useDictionary;
     $("single").setAttribute("aria-pressed", String(!useDictionary));
     $("dictionary").setAttribute("aria-pressed", String(useDictionary));
-    $("preview").textContent = selected.length === 1 ? (networks[selected[0]].prefix ?? "0x") + "\u2026" : "\u2026";
+    const symbol = choice("prefix");
+    $("preview").textContent = selected.length === 1 ? (networks[selected[0]].prefix ?? "0x") + "\u2026" + (selected[0] === "TON" && symbol !== "both" ? symbol : "") : "\u2026";
     const own = useDictionary && $("source").value === "custom";
     const entries = useDictionary ? own ? custom : lists[$("source").value] : endings();
     showGuidance(selected, entries);
@@ -508,21 +509,25 @@
     counts = {};
     notes = [];
     const mode = caseMode();
-    const prefixes = !useDictionary || !selected.includes("TON") ? [""] : $("prefix").value === "both" ? ["_", "-"] : [$("prefix").value];
     const filtered = useDictionary ? entries.filter((x) => Math.max(1, x.replace(/^[_-]/, "").length) >= Number($("minimum").value)) : entries;
-    const unique = /* @__PURE__ */ new Set();
-    if (!errorKey) for (const word of filtered) {
-      for (const prefix of prefixes) {
-        const target = prefix ? prefix + word.replace(/^[_-]/, "") : word;
-        if (mode === "exact") unique.add(target);
-        if (mode === "lower" || mode === "any" || mode === "uniform") unique.add(target.toLowerCase());
-        if (mode === "upper" || mode === "uniform") unique.add(target.toUpperCase());
+    const variantsOf = (prefixes) => {
+      const unique = /* @__PURE__ */ new Set();
+      for (const word of filtered) {
+        for (const prefix of prefixes) {
+          const target = prefix ? prefix + word.replace(/^[_-]/, "") : word;
+          if (mode === "exact") unique.add(target);
+          if (mode === "lower" || mode === "any" || mode === "uniform") unique.add(target.toLowerCase());
+          if (mode === "upper" || mode === "uniform") unique.add(target.toUpperCase());
+        }
       }
-    }
+      return unique;
+    };
+    const plain = errorKey ? null : variantsOf([""]);
+    const symbols2 = symbol === "both" ? ["_", "-"] : [symbol];
     const fitted = /* @__PURE__ */ new Map();
     if (!errorKey) for (const name of selected) {
       const letters = alphabets[networks[name].format];
-      if (!fitted.has(letters)) fitted.set(letters, fit(unique, letters, mode));
+      if (!fitted.has(letters)) fitted.set(letters, fit(name === "TON" && symbol ? variantsOf(symbols2) : plain, letters, mode));
       const { valid, note } = fitted.get(letters);
       note.names.push(name);
       if (note.names.length === 1 && (note.skipped.length || note.changed.length)) notes.push(note);
@@ -555,7 +560,7 @@
     useDictionary = false;
     configure();
   };
-  for (const input of [$("prefix"), $("minimum"), ...radios]) input.onchange = configure;
+  for (const input of [$("minimum"), ...radios]) input.onchange = configure;
   var maxThreads = Math.min(32, navigator.hardwareConcurrency || 4);
   $("threads").max = maxThreads;
   $("threads").value = Math.ceil(maxThreads / 2);
@@ -867,7 +872,7 @@
     mode: ["As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.", "\u0422\u043E\u0447\u043D\u0438\u0439 \u0440\u0435\u0436\u0438\u043C \u0432\u0440\u0430\u0445\u043E\u0432\u0443\u0454 \u0440\u0435\u0433\u0456\u0441\u0442\u0440. \u0411\u0443\u0434\u044C-\u044F\u043A\u0438\u0439 \u0434\u043E\u043F\u0443\u0441\u043A\u0430\u0454 \u0437\u043C\u0456\u0448\u0430\u043D\u0456 \u043B\u0456\u0442\u0435\u0440\u0438. \u041C\u0430\u043B\u0456 \u0430\u0431\u043E \u0432\u0435\u043B\u0438\u043A\u0456 \u043F\u0440\u0438\u0439\u043C\u0430\u0454 \u043E\u0431\u0438\u0434\u0432\u0430 \u043E\u0434\u043D\u043E\u0440\u0456\u0434\u043D\u0456 \u0432\u0430\u0440\u0456\u0430\u043D\u0442\u0438."],
     source: ["english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.", "english.txt \u043C\u0456\u0441\u0442\u0438\u0442\u044C \u043F\u043E\u0448\u0438\u0440\u0435\u043D\u0456 \u0441\u043B\u043E\u0432\u0430. ENABLE \u2014 \u0432\u0435\u043B\u0438\u043A\u0438\u0439 \u0441\u043B\u043E\u0432\u043D\u0438\u043A \u0456\u0437 \u0440\u0456\u0434\u043A\u0456\u0441\u043D\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438. \u0412\u043B\u0430\u0441\u043D\u0438\u0439 TXT \u0447\u0438\u0442\u0430\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u043F\u0440\u0438\u0441\u0442\u0440\u043E\u0457, \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0440\u0430\u0445\u0443\u044E\u0442\u044C\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437."],
     minimum: ["Minimum length of an entry, excluding a leading _ or -.", "\u041D\u0430\u0439\u043C\u0435\u043D\u0448\u0430 \u0434\u043E\u0432\u0436\u0438\u043D\u0430 \u0437\u0430\u043F\u0438\u0441\u0443 \u0431\u0435\u0437 \u043F\u043E\u0447\u0430\u0442\u043A\u043E\u0432\u043E\u0433\u043E _ \u0430\u0431\u043E -."],
-    prefix: ["Add _ or - directly before each dictionary word.", "\u0414\u043E\u0434\u0430\u0454 _ \u0430\u0431\u043E - \u043F\u0435\u0440\u0435\u0434 \u0441\u043B\u043E\u0432\u043E\u043C \u0437\u0456 \u0441\u043B\u043E\u0432\u043D\u0438\u043A\u0430."],
+    prefix: ["Puts _ or - before the word in TON addresses only. Other networks search for the word itself.", "\u0421\u0442\u0430\u0432\u0438\u0442\u044C _ \u0430\u0431\u043E - \u043F\u0435\u0440\u0435\u0434 \u0441\u043B\u043E\u0432\u043E\u043C \u043B\u0438\u0448\u0435 \u0432 \u0430\u0434\u0440\u0435\u0441\u0430\u0445 TON. \u0406\u043D\u0448\u0456 \u043C\u0435\u0440\u0435\u0436\u0456 \u0448\u0443\u043A\u0430\u044E\u0442\u044C \u0441\u0430\u043C\u0435 \u0441\u043B\u043E\u0432\u043E."],
     threads: ["More threads may speed up search and increase battery use.", "\u0411\u0456\u043B\u044C\u0448\u0435 \u043F\u043E\u0442\u043E\u043A\u0456\u0432 \u043C\u043E\u0436\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0438\u0442\u0438 \u043F\u043E\u0448\u0443\u043A \u0456 \u0437\u0431\u0456\u043B\u044C\u0448\u0438\u0442\u0438 \u0432\u0438\u0442\u0440\u0430\u0442\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0457."],
     gpu: ["Speeds up search with your graphics card. Turn it off if the device heats up or the screen lags. If the GPU fails, search continues on the CPU.", "\u041F\u0440\u0438\u0441\u043A\u043E\u0440\u044E\u0454 \u043F\u043E\u0448\u0443\u043A \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u043E\u044E. \u0412\u0438\u043C\u043A\u043D\u0456\u0442\u044C, \u044F\u043A\u0449\u043E \u043F\u0440\u0438\u0441\u0442\u0440\u0456\u0439 \u0433\u0440\u0456\u0454\u0442\u044C\u0441\u044F \u0430\u0431\u043E \u0435\u043A\u0440\u0430\u043D \u0433\u0430\u043B\u044C\u043C\u0443\u0454. \u042F\u043A\u0449\u043E \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u0430 \u043D\u0435 \u0441\u043F\u0440\u0430\u0446\u044E\u0454, \u043F\u043E\u0448\u0443\u043A \u0442\u0440\u0438\u0432\u0430\u0442\u0438\u043C\u0435 \u043D\u0430 \u043F\u0440\u043E\u0446\u0435\u0441\u043E\u0440\u0456."],
     eta: ["Based on your current speed. A match may come sooner or later.", "\u041E\u0446\u0456\u043D\u043A\u0430 \u0437\u0430 \u043F\u043E\u0442\u043E\u0447\u043D\u043E\u044E \u0448\u0432\u0438\u0434\u043A\u0456\u0441\u0442\u044E. \u0417\u0431\u0456\u0433 \u043C\u043E\u0436\u0435 \u0437\u2019\u044F\u0432\u0438\u0442\u0438\u0441\u044F \u0440\u0430\u043D\u0456\u0448\u0435 \u0430\u0431\u043E \u043F\u0456\u0437\u043D\u0456\u0448\u0435."],
