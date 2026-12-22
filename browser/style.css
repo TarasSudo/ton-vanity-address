@@ -74,14 +74,13 @@ article a:hover{text-decoration:underline}
 .hint-wrap .info{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;padding:0;border:1px solid #57748e;border-radius:50%;background:#172a3e;color:#b6d6ee;font:italic bold 14px Georgia}
 .info:hover,.info:focus-visible{outline:1px solid #67efd5}
 .tip{position:fixed;z-index:10;max-width:min(300px,90vw);background:#243e55;color:white;border:1px solid #62849b;border-radius:12px;padding:12px;box-shadow:0 5px 30px #0006;font-size:14px}
-.networks{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:5px;margin-bottom:18px}
-.networks button{font-size:14px;padding:12px 3px;background:#0b1421;color:#aabacf;border:1px solid #32455b}
-.networks button[aria-pressed=true]{color:#60efc4;background:#143637;border-color:currentColor}
-.networks [data-chain=Ethereum][aria-pressed=true],[data-network=Ethereum]{color:#bbadff;background:#2e274a}
-.networks [data-chain=Solana][aria-pressed=true],[data-network=Solana]{color:#71ecff;background:#173049}
-@media(max-width:400px){.networks button{font-size:12px}}
-
 .tab-help:has([hidden]){display:none}
 .tab-help .tabs{margin:0;flex:1}
 .hint-wrap:has(#toggle){align-items:center}
 @media(max-width:410px){.results .hint-wrap{margin:0}.results .row{gap:5px}.results button#save{padding:9px 6px}}
+
+#chain{background:#142e39;border-color:#317367;color:#80f5d8;font-weight:600}
+#path{margin-top:-12px;font-family:monospace}
+article a:not([href]){color:#c4d5e9}
+article a:not([href]):after{content:none}
+[data-network]{color:#b9abff}

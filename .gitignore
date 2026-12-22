@@ -12,3 +12,4 @@
 !/browser/package.json
 !/browser/package-lock.json
 !/browser/gpu.js
+!/browser/networks.js

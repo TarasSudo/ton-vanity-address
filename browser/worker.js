@@ -1,3 +1,8 @@
+import {networks,pathFor} from './networks.js';
+import {schnorr} from '@noble/curves/secp256k1';
+import {bech32m,createBase58check} from '@scure/base';
+import {ripemd160} from '@noble/hashes/legacy';
+import cashaddr from 'cashaddrjs';
 import {HDKey} from '@scure/bip32';
 import {base58} from '@scure/base';
 import {secp256k1} from '@noble/curves/secp256k1';
@@ -51,10 +56,29 @@ function publicKey(seed, path=[44,607,0]) {
   }
   return getPublicKey(pair.subarray(0,32));
 }
-const ethPath="m/44'/60'/0'/0/0";
-function ethereum(seed){
-  const account=HDKey.fromMasterSeed(seed).derive(ethPath);
-  const point=secp256k1.ProjectivePoint.fromHex(account.publicKey);
+const check58=createBase58check(sha256);
+function otherAddress(seed,chain){
+  const {format,coin}=networks[chain];
+  const account=HDKey.fromMasterSeed(seed).derive(pathFor(chain));
+  const pub=account.publicKey;
+  if(format==='taproot'){
+    const {lift_x,bytesToNumberBE,taggedHash,pointToBytes}=schnorr.utils;
+    const x=pub.slice(1);
+    const internal=lift_x(bytesToNumberBE(x));
+    const tweak=bytesToNumberBE(taggedHash('TapTweak',x));
+    const output=tweak===0n?internal:internal.add(secp256k1.ProjectivePoint.BASE.multiply(tweak));
+    return bech32m.encode(coin===0?'bc':'ltc',[1,...bech32m.toWords(pointToBytes(output))]);
+  }
+  if(format==='cash'||coin===133||coin===3){
+    const hash=ripemd160(sha256(pub));
+    if(format==='cash') return cashaddr.encode('bitcoincash','P2PKH',hash).split(':')[1];
+    return check58.encode(join(new Uint8Array(coin===133?[0x1c,0xb8]:[0x1e]),hash));
+  }
+  const point=secp256k1.ProjectivePoint.fromHex(pub);
+  if(coin===195){
+    const hash=keccak_256(point.toRawBytes(false).subarray(1)).slice(-20);
+    return check58.encode(join(new Uint8Array([65]),hash));
+  }
   const address=bytesToHex(keccak_256(point.toRawBytes(false).subarray(1)).slice(-20));
   const checksum=bytesToHex(keccak_256(bytes(address)));
   return '0x'+Array.from(address,(c,i)=>parseInt(checksum[i],16)>=8?c.toUpperCase():c).join('');
@@ -101,7 +125,8 @@ async function accelerator() {
 }
 self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
   try {
-    const size=gpu?(kinds[0]==='Ethereum'?128:2048):4;
+    const external=!!networks[kinds[0]];
+    const size=gpu?(external?128:2048):4;
     const batch = gpu?await gpuBatch(size):await accelerator();
     if(gpu){
       const sample=Array.from({length:size},mnemonic);
@@ -145,12 +170,12 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
       const hits=[];
       for(let i=0;i<seeds.length;i++){
         const network=kinds[0];
-        const pub=network==='Ethereum'?null:network==='Solana'?publicKey(seeds[i],[44,501,0,0]):publicKey(seeds[i]);
+        const pub=network==='Solana'?publicKey(seeds[i],[44,501,0,0]):external?null:publicKey(seeds[i]);
         attempts++;
         for(const wallet of kinds){
           const remaining=active.get(wallet);
           if(!remaining.size) continue;
-          const address=wallet==='Ethereum'?ethereum(seeds[i]):
+          const address=external && wallet!=='Solana'?otherAddress(seeds[i],wallet):
             wallet==='Solana'?base58.encode(pub):wallet==='W5R1'?w5Address(pub):tgAddress(pub);
           const matched=matches(address,remaining);
           if(!matched.length) continue;
@@ -162,8 +187,8 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
           const hit={wallet,address,ending:address.slice(-matched[0].length),network:'mainnet',
             format:tg?'WalletTg-12+12':'BIP39-12',phrase:tg?phrases[i]+' '+mnemonic():phrases[i],
             activation:tg?'required':'app'};
-          if(wallet==='Ethereum'||wallet==='Solana'){
-            hit.path=wallet==='Ethereum'?ethPath:"m/44'/501'/0'/0'";
+          if(external){
+            hit.path=pathFor(wallet);
             hit.activation='none';
           }
           if(trackTargets) hit.matches=matched;

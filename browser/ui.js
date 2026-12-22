@@ -1,31 +1,48 @@
+import {networks,pathFor} from './networks.js';
 import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
 const $ = id => document.getElementById(id);
 const controls = [$('gpu'),$('wallet'),$('suffix'),$('mode'),$('threads')];
 controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
-const networks=document.querySelectorAll('[data-chain]');
-controls.push(...networks);
+controls.push($('chain'));
 let chain='TON';
-const inputs={TON:'_OK',Ethereum:'cafe',Solana:'SOL'};
-const alphabets={TON:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',Ethereum:'0123456789abcdefABCDEF',Solana:'123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'};
+const modes={};
+const inputs={};
+const base58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const base32='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const alphabets={ton:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',evm:'0123456789abcdefABCDEF',sol:base58,base58,taproot:base32,cash:base32};
+const format=()=>networks[chain].format;
 function optionsFor(c){
-  return [...alphabets[chain]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
+  return [...alphabets[format()]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
 }
+const hintKey=()=>format()==='evm'?'Ethereum':['cash','taproot'].includes(format())?'base32':'Solana';
 function chainHint(){
   $('chainHint').hidden=chain==='TON';
   $('hint').hidden=chain!=='TON';
-  if(chain!=='TON') $('chainHint').textContent=tr(chain);
+  $('path').hidden=chain==='TON';
+  if(chain!=='TON'){
+    $('chainHint').textContent=tr(hintKey());
+    $('path').textContent=(format()==='evm'?'EVM':networks[chain].prefix||chain)+' · '+pathFor(chain);
+  }
 }
-for(const button of networks) button.onclick=()=>{
+for(const [name,config] of Object.entries(networks)){
+  const prefix=config.prefix??'0x';
+  $('chain').add(new Option(name+(prefix?'   ·   '+prefix+'…':''),name));
+  inputs[name]=config.sample||(config.format==='evm'?'cafe':'777');
+}
+$('chain').onchange=()=>{
   inputs[chain]=$('suffix').value;
-  chain=button.dataset.chain;
-  for(const option of networks) option.setAttribute('aria-pressed',String(option===button));
+  modes[chain]=$('mode').value;
+  chain=$('chain').value;
   $('suffix').value=inputs[chain];
-  $('suffix').placeholder={TON:'_OK, BOT',Ethereum:'cafe, 123',Solana:'SOL, 123'}[chain];
-  $('preview').textContent=chain==='TON'?'UQ…':chain==='Ethereum'?'0x…':'…';
+  $('suffix').placeholder=chain==='TON'?'_OK, BOT':'777, 333';
+  $('preview').textContent=(networks[chain].prefix??'0x')+'…';
   $('walletOptions').hidden=chain!=='TON';
   useDictionary=false;
+  const lowerOnly=['taproot','cash'].includes(format());
+  $('mode').disabled=lowerOnly;
+  $('mode').value=lowerOnly?'lower':modes[chain]||'exact';
   chainHint();
   configure();
 };
@@ -34,6 +51,7 @@ let kinds, wordCount, engine='', statusKey='', errorKey='';
 let language='en';
 let gpuStatus='';
 const copy={
+  base32:['Lowercase only · qpzry9x8gf2tvdw0s3jn54khce6mua7l','Лише малі · qpzry9x8gf2tvdw0s3jn54khce6mua7l'],
   Ethereum:['1–9 hex characters (0–9, a–f, A–F). Case follows EIP-55.','1–9 символів (0–9, a–f, A–F). Регістр за EIP-55.'],
   Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
   warming:['Checking WebGPU… CPU search is running.','Перевірка WebGPU… Пошук на CPU триває.'],
@@ -83,8 +101,8 @@ function updateProbability(){
       if(covered) continue;
       const letters=mode==='any'?(ending.match(/[a-z]/gi)||[]).length:0;
       if(chain==='TON') chance+=2**letters/64**ending.length;
-      else if(chain==='Ethereum') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
-      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c).length/58,1);
+      else if(format()==='evm') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
+      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c).length/alphabets[format()].length,1);
     }
     // Accumulate the union directly to retain precision at nine characters.
     probability+=(1-probability)*chance;
@@ -128,7 +146,7 @@ function progress(){
   $('summary').textContent=language==='uk'?'Слів у вибірці — '+fmt(wordCount)+'. Усього цілей — '+total+'.':
     fmt(wordCount)+' words · '+total+' targets';
   if(!useDictionary) $('summary').textContent=language==='uk'?'По одному збігу на кожну ціль · '+total:'One match per target · '+total;
-  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg'],['Ethereum','eth'],['Solana','sol']]){
+  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg'],[chain,'other']]){
     if(!done[kind]) continue;
     const count=done[kind].size;
     $(id+'Count').textContent=fmt(count)+' / '+fmt(targets.length)+' · '+(100*count/targets.length).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
@@ -140,6 +158,9 @@ function configure(){
   const wallet=$('wallet').value;
   kinds=chain!=='TON'?[chain]:wallet==='both'?['W5R1','WalletTg']:[wallet];
   for(const item of document.querySelectorAll('[data-kind]')) item.hidden=!kinds.includes(item.dataset.kind);
+  $('otherStats').hidden=$('otherProgress').hidden=chain==='TON';
+  $('otherName').textContent=$('otherLabel').textContent=chain;
+  for(const id of ['W5R1','WalletTg','other']) $(id).textContent='0';
   $('tabs').hidden=chain!=='TON'||$('suffix').value.trim()!=='taras';
   $('filters').hidden=!useDictionary;
   $('manual').hidden=useDictionary;
@@ -169,8 +190,8 @@ function configure(){
     const allowed=x=>[...x].every(c=>optionsFor(c).length);
     if(entries.some(x=>!allowed(mode==='lower'?x.toLowerCase():mode==='upper'?x.toUpperCase():x)
       && !(mode==='uniform'&&(allowed(x.toLowerCase())||allowed(x.toUpperCase()))))){
-      errorKey=chain;
-      $('error').textContent=tr(chain);
+      errorKey=hintKey();
+      $('error').textContent=tr(errorKey);
       $('progress').hidden=true;
       return;
     }
@@ -225,7 +246,7 @@ function translateCard(card){
   reveal.title=label;
   reveal.setAttribute('aria-label',label);
   copyButton.textContent=tr(copyButton.dataset.state);
-  card.querySelector('a').title=tr('open');
+  if(card.querySelector('a').hasAttribute('href')) card.querySelector('a').title=tr('open');
 }
 function render() {
   pending=false;
@@ -245,14 +266,14 @@ function render() {
     <div class="phrase" hidden></div>`;
     card.querySelector('b').textContent='#'+String(index+1).padStart(3,'0');
     card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
-    if(['Ethereum','Solana'].includes(hit.wallet)){
+    if(networks[hit.wallet]){
       card.querySelector('.wallet-icon').remove();
       card.querySelector('.match-head span').dataset.network=hit.wallet;
     }
     card.querySelector('.match-head span').append(hit.wallet);
     const link=card.querySelector('a');
-    const explorer={Ethereum:'https://etherscan.io/address/',Solana:'https://explorer.solana.com/address/'};
-    link.href=(explorer[hit.wallet]||'https://tonviewer.com/')+hit.address;
+    const explorer=(networks[hit.wallet]||networks.TON).explorer;
+    if(explorer) link.href=explorer+hit.address;
     link.firstChild.textContent=hit.address.slice(0,-hit.ending.length);
     link.lastChild.textContent=hit.ending;
     const reveal=card.querySelector('.reveal');
@@ -323,6 +344,7 @@ function stop(error='') {
   clearInterval(timer);
   estimate();
   for(const c of controls) c.disabled=false;
+  $('mode').disabled=['taproot','cash'].includes(format());
   gpuStatus='';
   statusKey=error?'error':'stopped';
   errorKey=error;
@@ -348,7 +370,7 @@ $('toggle').onclick=()=>{
   showStatus();
   $('toggle').className='stop';
 
-  for(const id of ['W5R1','WalletTg','Ethereum','Solana','rate','total']) $(id).textContent='0';
+  for(const id of ['W5R1','WalletTg','other','rate','total']) $(id).textContent='0';
   $('clock').textContent='00:00:00';
   runMatches=0;
   attempts=previous=page=historyRates.length=0;
@@ -390,7 +412,8 @@ $('toggle').onclick=()=>{
           }
           results.push(hit);
           runMatches++;
-          $(hit.wallet).textContent=Number($(hit.wallet).textContent)+1;
+          const counter=$(chain==='TON'?hit.wallet:'other');
+          counter.textContent=Number(counter.textContent)+1;
           $('count').textContent=fmt(results.length);
           $('save').disabled=false;
           pending=true;
@@ -412,7 +435,7 @@ $('toggle').onclick=()=>{
   } catch {failed()}
 };
 const hints={
-  chain:['Choose one network per search. TON supports Telegram and W5R1, Ethereum uses hexadecimal addresses and Solana uses Base58.','Одна мережа на пошук. TON підтримує Telegram і W5R1, Ethereum має шістнадцяткові адреси, Solana використовує Base58.'],
+  chain:['Choose one network per search. Networks marked 0x share the Ethereum address format.','Оберіть одну мережу. Мережі з позначкою 0x використовують формат Ethereum.'],
   wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],

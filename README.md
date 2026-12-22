@@ -1,8 +1,8 @@
-# TON Vanity Address Finder
+# Vanity Address Finder
 
 [Open the live site](https://tarassudo.github.io/ton-vanity-address/) · [Review the published files](https://github.com/TarasSudo/ton-vanity-address/tree/gh-pages)
 
-Generate new TON (W5R1 and WalletTg), Ethereum and Solana addresses with custom endings in a browser. Choose up to ten endings, case matching and the number of workers. The interface supports English and Ukrainian.
+Generate new TON (W5R1 and WalletTg), Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Zcash, TRON, Solana and EVM addresses with custom endings in a browser. Choose up to ten endings, case matching and the number of workers. The interface supports English and Ukrainian.
 
 ## Build locally
 
@@ -34,6 +34,12 @@ The optional [WebGPU worker](browser/gpu.js) runs alongside CPU workers. It chec
 Ethereum uses the BIP39 path m/44'/60'/0'/0/0 and EIP-55 formatting. Solana uses m/44'/501'/0'/0' and Base58. Both export the path with each match.
 
 W5R1 uses a 12-word BIP39 phrase. WalletTg uses two 12-word sets and requires a separate compatible deployment and rotation tool. Verify recovery and the address before use.
+
+## Additional address formats
+
+[Network configuration](browser/networks.js) lists paths and explorer URLs. Bitcoin and Litecoin use BIP86-style Taproot with coin types 0 and 2. Bitcoin Cash uses CashAddr P2PKH, Dogecoin uses P2PKH, Zcash uses transparent t1 and TRON uses Base58Check. Their BIP44 coin types are 145, 3, 133 and 195 respectively.
+
+Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same EVM address for a given phrase and path. Network support and derivation paths differ between wallet apps. Confirm recovery before funding.
 
 ## Assets
 
