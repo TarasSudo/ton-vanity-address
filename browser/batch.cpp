@@ -1,4 +1,4 @@
-// zig c++ -target wasm32-freestanding -msimd128 -O3 -nostdlib -Wl,--no-entry -Wl,--export=run -Wl,--export=buffer batch.cpp -o batch.wasm
+// zig c++ -target wasm32-freestanding -msimd128 -O3 -nostdlib -s -Wl,--no-entry -Wl,--export=run -Wl,--export=buffer batch.cpp -o batch.wasm
 #define __declspec(x)
 #include "../seeds.cpp"
 static unsigned char batch[768];

@@ -143,20 +143,25 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
       const expected=getPublicKey(key);
       if(fastKey(key).every((b,i)=>b===expected[i])) getPublicKey=fastKey;
     } catch {}
-    const active = new Map(kinds.map(kind=>[kind,new Set(targets[kind])]));
-    const lengths = new Map(kinds.map(kind=>[kind,[...new Set(targets[kind].map(t=>t.length))].sort((a,b)=>b-a)]));
+    // Networks with the same alphabet share one target list, so index each list once.
+    const lists = new Map();
+    for(const kind of kinds){
+      const list=targets[kind];
+      if(!lists.has(list)) lists.set(list,{all:new Set(list),sizes:[...new Set(list.map(t=>t.length))].sort((a,b)=>b-a)});
+    }
+    const found = new Map(kinds.map(kind=>[kind,new Set()]));
     const ignoreCase = mode==='any';
-    function matches(address,remaining,sizes) {
+    function matches(address,{all,sizes},seen) {
       const key=ignoreCase ? address.toLowerCase() : address;
-      const found=[];
+      const endings=[];
       for(const n of sizes) {
         const tail=key.slice(-n);
-        if(remaining.has(tail)) {
-          found.push(tail);
-          if(trackTargets) remaining.delete(tail);
+        if(all.has(tail) && !seen.has(tail)) {
+          endings.push(tail);
+          if(trackTargets) seen.add(tail);
         }
       }
-      return found;
+      return endings;
     }
     let attempts=0,last=performance.now();
     postMessage({engine:gpu?'WebGPU':batch?'WebAssembly SIMD':'Web Crypto'});
@@ -172,8 +177,9 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
         let tonKey;
         attempts++;
         for(const wallet of kinds){
-          const remaining=active.get(wallet);
-          if(!remaining.size) continue;
+          const list=lists.get(targets[wallet]);
+          const seen=found.get(wallet);
+          if(seen.size===list.all.size) continue;
           const external=!!networks[wallet];
           let address;
           if(wallet==='Solana') address=base58.encode(publicKey(seeds[i],[44,501,0,0]));
@@ -182,7 +188,7 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
             tonKey ??= publicKey(seeds[i]);
             address=wallet==='W5R1'?w5Address(tonKey):tgAddress(tonKey);
           }
-          const matched=matches(address,remaining,lengths.get(wallet));
+          const matched=matches(address,list,seen);
           if(!matched.length) continue;
           if(gpu){
             const expected=await derive(phrases[i]);

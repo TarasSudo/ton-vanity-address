@@ -1,8 +1,10 @@
 import {logo} from './logos.js';
 import {networks,pathFor} from './networks.js';
+import {adapt,problems} from './fit.js';
 import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
+import large from '../english-large.txt';
 const $ = id => document.getElementById(id);
 const controls = [$('gpu'),$('wallet'),$('suffix'),$('mode'),$('threads')];
 controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
@@ -22,7 +24,7 @@ for(const name of groups){
   label.append(logo(name),display(name),box);
   $('chain').append(label);
 }
-controls.push(...checks,$('source'),$('file'));
+controls.push(...checks,$('source'),$('file'),$('fix'));
 for(const name of evm){
   const item=document.createElement('span');
   item.append(logo(name),name);
@@ -31,10 +33,13 @@ for(const name of evm){
 const base58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const base32='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 const alphabets={ton:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',evm:'0123456789abcdefABCDEF',sol:base58,base58,taproot:base32,cash:base32};
-function optionsFor(c,format){
-  return [...alphabets[format]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
+// How many characters of the alphabet satisfy c in the current case mode.
+function optionCount(c,format){
+  if($('mode').value!=='any') return 1;
+  const low=c.toLowerCase(),up=c.toUpperCase();
+  return Number(alphabets[format].includes(low))+Number(up!==low&&alphabets[format].includes(up));
 }
-const words=dictionary.trim().split(/\s+/);
+const lists={builtin:dictionary.trim().split(/\s+/),large:large.trim().split(/\s+/)};
 let kinds=[], engine='', statusKey='', errorKey='';
 let language='en';
 let gpuStatus='';
@@ -44,8 +49,14 @@ const copy={
   file:['Choose a TXT file.','Виберіть файл TXT.'],
   badFile:['Use a UTF-8 TXT file with 1–9 character endings (A–Z, 0–9, _ or -), up to 10,000 entries.','Потрібен TXT у UTF-8, до 10 000 закінчень по 1–9 символів (A–Z, 0–9, _ або -).'],
   empty:['No compatible endings. Try 777 or change the filters.','Немає сумісних закінчень. Спробуйте 777 або змініть фільтри.'],
-  skipped:['No compatible targets for ','Немає сумісних цілей для '],
-  partial:['Only compatible endings are checked in each network.','Для кожної мережі перевіряються тільки сумісні закінчення.'],
+  skipped:['skipped','пропущено'],
+  of:['of','з'],
+  symbol:['no symbol','немає символу'],
+  letterCase:['wrong letter case','не той регістр'],
+  absent:['not in this address format','немає в адресах'],
+  changed:['changed','замінено'],
+  fix:['Fix automatically','Виправити автоматично'],
+  unfix:['Undo automatic fixes','Скасувати виправлення'],
   base32:['Lowercase only · qpzry9x8gf2tvdw0s3jn54khce6mua7l','Лише малі · qpzry9x8gf2tvdw0s3jn54khce6mua7l'],
   Ethereum:['1–9 hex characters (0–9, a–f, A–F). Case follows EIP-55.','1–9 символів (0–9, a–f, A–F). Регістр за EIP-55.'],
   Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
@@ -73,37 +84,75 @@ const tr=key=>copy[key][language==='uk'?1:0];
 $('state').textContent='Ready';
 const labels=document.querySelectorAll('[data-uk]');
 for(const el of labels) el.dataset.en=el.textContent;
+function showError(){
+  $('error').textContent=errorKey?tr(errorKey)+(errorKey==='badFile'&&badEntry?' → '+badEntry.slice(0,24):''):'';
+}
 function showStatus(){
   $('gpuStatus').textContent=gpuStatus?tr(gpuStatus):'';
   $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
-  $('error').textContent=errorKey?tr(errorKey):'';
+  showError();
   $('toggle').textContent=statusKey==='running'?tr('stop'):$('toggle').dataset[language];
   $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value:$('engine').dataset[language];
 }
 let probability=0;
-function updateProbability(){
-  const mode=$('mode').value;
-  probability=0;
-  for(const kind of kinds){
-    const chain=groupOf(kind);
-    const format=networks[chain].format;
-    const pending=new Set(targets[kind].filter(x=>!done[kind].has(x)));
-    let chance=0;
-    for(const ending of pending){
-      // A shorter suffix can already cover every match of this word.
-      let covered=false;
-      for(let i=1;i<ending.length;i++){
-        if(pending.has(ending.slice(i))){covered=true;break}
-      }
-      if(covered) continue;
-      const letters=mode==='any'?(ending.match(/[a-z]/gi)||[]).length:0;
-      if(chain==='TON') chance+=2**letters/64**ending.length;
-      else if(format==='evm') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
-      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c,format).length/alphabets[format].length,1);
-    }
-    // Accumulate the union directly to retain precision at nine characters.
-    probability+=(1-probability)*chance;
+// Chance per attempt for each network, split by ending length to keep precision.
+let chances={};
+function chanceOf(ending,kind){
+  const chain=groupOf(kind);
+  const format=networks[chain].format;
+  const any=$('mode').value==='any';
+  if(chain==='TON') return (any?2**ending.replace(/[^a-z]/gi,'').length:1)/64**ending.length;
+  if(format==='evm') return 1/16**ending.length/(any?1:2**ending.replace(/[0-9]/g,'').length);
+  let chance=1;
+  for(const c of ending) chance*=optionCount(c,format)/alphabets[format].length;
+  return chance;
+}
+// A shorter pending ending already covers every match of a longer one.
+function covered(ending,all,found){
+  for(let i=1;i<ending.length;i++){
+    const tail=ending.slice(i);
+    if(all.has(tail) && !found?.has(tail)) return true;
   }
+  return false;
+}
+function startProbability(){
+  const free=new Map();
+  chances={};
+  for(const kind of kinds){
+    const list=targets[kind];
+    if(!free.has(list)){
+      const all=new Set(list);
+      free.set(list,{all,open:list.filter(x=>!covered(x,all))});
+    }
+    const {all,open}=free.get(list);
+    const sums=Array.from({length:11},()=>({count:0,chance:0}));
+    for(const x of open){
+      sums[x.length].count++;
+      sums[x.length].chance+=chanceOf(x,kind);
+    }
+    chances[kind]={all,sums};
+  }
+  sumProbability();
+}
+// Call before the ending is marked as found.
+function dropTarget(kind,ending){
+  const {all,sums}=chances[kind];
+  if(covered(ending,all,done[kind])) return;
+  const change=(x,sign)=>{
+    const sum=sums[x.length];
+    sum.count+=sign;
+    sum.chance=sum.count?sum.chance+sign*chanceOf(x,kind):0;
+  };
+  change(ending,-1);
+  const found=new Set(done[kind]).add(ending);
+  for(const x of targets[kind]){
+    if(x.length>ending.length && x.endsWith(ending) && !found.has(x) && !covered(x,all,found)) change(x,1);
+  }
+}
+function sumProbability(){
+  probability=0;
+  // Accumulate the union directly to retain precision at nine characters.
+  for(const kind of kinds) probability+=(1-probability)*chances[kind].sums.reduce((sum,x)=>sum+x.chance,0);
 }
 function estimate(){
   const rates=historyRates.slice(-10);
@@ -137,32 +186,53 @@ function translate(){
   progress();
 }
 let useDictionary=false, trackTargets=false, targets={}, done={}, counts={};
-let custom=[], fileError='', excluded=[], partial=false, activeTab='all';
+let custom=[], fileError='', badEntry='', notes=[], autoFix=false, activeTab='all';
 for(let n=1;n<=9;n++) $('minimum').add(new Option('',n));
 $('minimum').value='3';
 $('source').onchange=()=>{
   $('upload').hidden=$('source').value!=='custom';
-  $('minimum').value=$('upload').hidden?'3':'1';
+  $('minimum').value={builtin:'3',large:'5',custom:'1'}[$('source').value];
   configure();
 };
 $('file').onchange=async()=>{
   const file=$('file').files[0];
   custom=[];
-  fileError='';
+  fileError=badEntry='';
   configure();
   if(!file) return;
   try {
     if(file.size>1024*1024) throw Error();
     const entries=(await file.text()).split(/[\s,;]+/).filter(Boolean);
     if(file!==$('file').files[0]) return;
-    if(!entries.length || entries.length>10000 || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x))) throw Error();
+    badEntry=entries.find(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x))||'';
+    if(!entries.length || entries.length>10000 || badEntry) throw Error();
     custom=[...new Set(entries)];
   } catch {fileError='badFile'}
   if(!workers.length) configure();
 };
+function showNotes(){
+  $('chainHint').replaceChildren(...notes.map(note=>{
+    const row=document.createElement('span');
+    const parts=[];
+    if(note.changed.length) parts.push(tr('changed')+' '+fmt(note.changed.length)+' ('+note.changed.slice(0,3).map(x=>x.join(' → ')).join(', ')+')');
+    if(note.skipped.length){
+      const reasons=['symbol','letterCase','absent'].filter(key=>note.reasons[key].size)
+        .map(key=>tr(key)+' '+[...note.reasons[key]].sort().join(' '));
+      parts.push(tr('skipped')+' '+fmt(note.skipped.length)+' '+tr('of')+' '+fmt(note.total)+
+        ' ('+note.skipped.slice(0,3).join(', ')+(note.skipped.length>3?'…':'')+') · '+reasons.join(' · '));
+    }
+    const name=document.createElement('b');
+    name.textContent=note.names.map(display).join(', ');
+    row.append(name,' — '+parts.join('; '));
+    return row;
+  }));
+  $('fix').hidden=!autoFix && !notes.some(note=>note.fixable);
+  $('fix').textContent=tr(autoFix?'unfix':'fix');
+  $('fix').setAttribute('aria-pressed',String(autoFix));
+}
 function progress(){
   $('progress').replaceChildren();
-  $('chainHint').textContent=excluded.length?tr('skipped')+excluded.map(display).join(', '):partial?tr('partial'):'';
+  showNotes();
   for(const kind of kinds){
     const row=document.createElement('div');
     row.className='tally';
@@ -183,6 +253,22 @@ function progress(){
     $('progress').append(row);
   }
 }
+// Keep the endings an address alphabet allows. With automatic fixes on, use the closest one that fits.
+function fit(unique,letters,mode){
+  const alphabet=new Set(mode==='any'?letters.toLowerCase():letters);
+  const valid=new Set();
+  const note={names:[],total:unique.size,changed:[],skipped:[],fixable:false,reasons:problems('',alphabet)};
+  for(const x of unique){
+    const near=adapt(x,alphabet);
+    if(near===x || near&&autoFix) valid.add(near);
+    if(near===x) continue;
+    if(near) note.fixable=true;
+    if(near&&autoFix){note.changed.push([x,near]);continue}
+    note.skipped.push(x);
+    problems(x,alphabet,note.reasons);
+  }
+  return {valid:[...valid],note};
+}
 function configure(){
   $('runCount').textContent='0';
   const selected=checks.filter(box=>box.checked).map(box=>box.value);
@@ -195,15 +281,15 @@ function configure(){
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
   $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…':'…';
   const own=useDictionary && $('source').value==='custom';
-  const entries=useDictionary?(own?custom:words):$('suffix').value.split(/[\s,;]+/).filter(Boolean);
+  const entries=useDictionary?(own?custom:lists[$('source').value]):[...new Set($('suffix').value.split(/[\s,;]+/).filter(Boolean))];
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
   errorKey=!selected.length?'choose':own&&!entries.length?fileError||'file':
     !useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
   trackTargets=useDictionary || entries.length>1;
-  kinds=[];targets={};done={};counts={};excluded=[];partial=false;
+  kinds=[];targets={};done={};counts={};notes=[];
   const mode=$('mode').value;
   const prefixes=!useDictionary?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
-  const filtered=useDictionary?entries.filter(x=>x.replace(/^[_-]/,'').length>=Number($('minimum').value)):entries;
+  const filtered=useDictionary?entries.filter(x=>Math.max(1,x.replace(/^[_-]/,'').length)>=Number($('minimum').value)):entries;
   const unique=new Set();
   if(!errorKey) for(const word of filtered){
     for(const prefix of prefixes){
@@ -213,12 +299,14 @@ function configure(){
       if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
     }
   }
+  const fitted=new Map();
   if(!errorKey) for(const name of selected){
-    const format=networks[name].format;
-    const alphabet=new Set([ ...alphabets[format] ].map(c=>mode==='any'?c.toLowerCase():c));
-    const valid=[...unique].filter(x=>[...x].every(c=>alphabet.has(c)));
-    if(!valid.length){excluded.push(name);continue}
-    if(valid.length!==unique.size) partial=true;
+    const letters=alphabets[networks[name].format];
+    if(!fitted.has(letters)) fitted.set(letters,fit(unique,letters,mode));
+    const {valid,note}=fitted.get(letters);
+    note.names.push(name);
+    if(note.names.length===1 && (note.skipped.length||note.changed.length)) notes.push(note);
+    if(!valid.length) continue;
     const variants=name!=='TON'?[name]:wallet==='both'?['W5R1','WalletTg']:[wallet];
     for(const kind of variants){
       kinds.push(kind);
@@ -228,10 +316,11 @@ function configure(){
     }
   }
   if(!errorKey&&!kinds.length) errorKey='empty';
-  $('error').textContent=errorKey?tr(errorKey):'';
+  showError();
   progress();
 }
 $('suffix').oninput=configure;
+$('fix').onclick=()=>{autoFix=!autoFix;configure()};
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
 $('single').onclick=()=>{useDictionary=false;configure()};
 for(const id of ['prefix','minimum','mode','wallet']) $(id).onchange=configure;
@@ -243,7 +332,9 @@ let runMatches = 0;
 const results = [], workers = [], historyRates = [];
 let start, timer, attempts, previous, last, page=0, pending=false;
 const fmt = n => n.toLocaleString(language);
-try {if(localStorage.getItem('ton.language')==='uk') $('language').value='uk'} catch {}
+// Ukrainian unless the visitor saved a choice of English.
+$('language').value='uk';
+try {if(localStorage.getItem('ton.language')==='en') $('language').value='en'} catch {}
 $('language').onchange=()=>{
   translate();
   try {localStorage.setItem('ton.language',language)} catch {}
@@ -284,16 +375,22 @@ function renderTabs(){
     const name=groupOf(hit.wallet);
     totals.set(name,(totals.get(name)||0)+1);
   }
-  $('resultTabs').replaceChildren();
-  for(const name of ['all',...groups]){
-    if(!totals.has(name)) continue;
-    const count=totals.get(name);
-    const button=document.createElement('button');
+  const names=['all',...groups].filter(name=>totals.has(name));
+  // Reuse the buttons so live updates keep keyboard focus and pending clicks.
+  if([...$('resultTabs').children].map(b=>b.dataset.name).join()!==names.join()){
+    $('resultTabs').replaceChildren(...names.map(name=>{
+      const button=document.createElement('button');
+      button.dataset.name=name;
+      if(name!=='all') button.append(logo(name));
+      button.append('');
+      button.onclick=()=>{activeTab=name;page=0;render()};
+      return button;
+    }));
+  }
+  for(const button of $('resultTabs').children){
+    const name=button.dataset.name;
     button.setAttribute('aria-pressed',String(name===activeTab));
-    if(name!=='all') button.append(logo(name));
-    button.append((name==='all'?tr('all'):display(name))+' · '+fmt(count));
-    button.onclick=()=>{activeTab=name;page=0;render()};
-    $('resultTabs').append(button);
+    button.lastChild.textContent=(name==='all'?tr('all'):display(name))+' · '+fmt(totals.get(name));
   }
 }
 function render() {
@@ -387,8 +484,9 @@ function update() {
   if(historyRates.length>60) historyRates.shift();
   plot();
   estimate();
-  if(pending && page) renderTabs();
-  if(pending && !page && !$('list').querySelector('[aria-expanded="true"],button:disabled')) render();
+  if(!pending) return;
+  if(page || $('list').querySelector('[aria-expanded="true"],button:disabled')) renderTabs();
+  else render();
 }
 function stop(error='') {
   for(const w of workers.splice(0)) w.terminate();
@@ -414,7 +512,7 @@ $('toggle').onclick=()=>{
   const mode=$('mode').value;
   $('eta').textContent='—';
   engine='';
-  updateProbability();
+  startProbability();
   for(const c of controls) c.disabled=true;
   gpuStatus=$('gpu').checked?'warming':'';
   statusKey='running';
@@ -460,7 +558,11 @@ $('toggle').onclick=()=>{
           if(trackTargets){
             const seen=done[hit.wallet];
             if(hit.matches.every(x=>seen.has(x))) continue;
-            hit.matches.forEach(x=>seen.add(x));
+            for(const x of hit.matches){
+              if(seen.has(x)) continue;
+              dropTarget(hit.wallet,x);
+              seen.add(x);
+            }
           }
           results.push(hit);
           runMatches++;
@@ -472,7 +574,7 @@ $('toggle').onclick=()=>{
           if(runMatches===matchLimit) break;
         }
         if(data.hits.length){
-          if(trackTargets) updateProbability();
+          if(trackTargets) sumProbability();
           progress();
         }
         const complete=trackTargets && kinds.every(kind=>done[kind].size===targets[kind].length);
@@ -491,8 +593,8 @@ const hints={
   wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
-  source:['Use the built-in list or read your own TXT locally. Duplicate entries count once.', 'Вбудований словник або власний TXT з пристрою. Повтори рахуються один раз.'],
-  minimum:['Counts letters only, excluding the prefix.', 'Рахує лише літери без префікса.'],
+  source:['english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.', 'english.txt містить поширені слова. ENABLE — великий словник із рідкісними словами. Власний TXT читається на пристрої, повтори рахуються один раз.'],
+  minimum:['Minimum length of an entry, excluding a leading _ or -.', 'Найменша довжина запису без початкового _ або -.'],
   prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
   threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
   gpu:['Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.', 'Додаткове прискорення на відеокарті. Запуск триває кілька секунд, швидкість залежить від пристрою.'],

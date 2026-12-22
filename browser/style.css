@@ -102,3 +102,5 @@ article a:not([href]):after{content:none}
 #file{max-width:100%;font-size:14px}
 #chainHint{color:#ffcc8a}
 @media(max-width:420px){#chain label,#members span{font-size:12px;gap:4px;padding:7px 4px}.coin{width:18px;height:18px}.tally b{font-size:11px}}
+#chainHint{font-size:13px;overflow-wrap:anywhere}#chainHint span{display:block;margin:0 0 8px}#chainHint b{color:#f3c877}
+#fix{background:#1b3541;color:#67efd5;padding:10px;font-size:14px;margin:0 0 16px}#fix[hidden]{display:none}

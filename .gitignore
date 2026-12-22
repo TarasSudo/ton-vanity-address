@@ -1,7 +1,9 @@
 *
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/english.txt
+!/english-large.txt
 !/seeds.cpp
 !/browser/
 !/browser/index.html
@@ -13,4 +15,5 @@
 !/browser/package-lock.json
 !/browser/gpu.js
 !/browser/networks.js
+!/browser/fit.js
 !/browser/logos.js

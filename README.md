@@ -11,7 +11,7 @@ Use Node.js 22, npm, Zig 0.14.1 and Python 3. From the repository root run
 ```sh
 cd browser
 npm ci --ignore-scripts
-zig c++ -target wasm32-freestanding -msimd128 -O3 -nostdlib -Wl,--no-entry -Wl,--export=run -Wl,--export=buffer batch.cpp -o batch.wasm
+zig c++ -target wasm32-freestanding -msimd128 -O3 -nostdlib -s -Wl,--no-entry -Wl,--export=run -Wl,--export=buffer batch.cpp -o batch.wasm
 npm run build
 python -m http.server 8000 --bind 127.0.0.1
 ```
@@ -41,10 +41,12 @@ W5R1 uses a 12-word BIP39 phrase. WalletTg uses two 12-word sets and requires a 
 
 Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same EVM address for a given phrase and path. Network support and derivation paths differ between wallet apps. Confirm recovery before funding.
 
-Select one or more networks. Each generated phrase is checked across the selected formats. The EVM group uses one Ethereum derivation per phrase. Only compatible endings are checked. Match tabs filter the view and the export includes all matches. A custom TXT list stays in the tab.
+WalletTg addresses follow the [official derivation](https://docs.ton.org/contracts/standard/wallets/telegram/integrate). The first 12 words are the address anchor and sign until the key is rotated on-chain to the second 12.
+
+Select one or more networks. Each generated phrase is checked across the selected formats. The EVM group uses one Ethereum derivation per phrase. Only compatible endings are checked, and the page names the characters that do not fit each network. **Fix automatically** adapts endings per network: it drops _ and -, changes letter case, then tries lookalikes such as o → 0. Networks where the ending already fits keep it unchanged. Match tabs filter the view and the export includes all matches. A custom TXT list stays in the tab.
 
 ## Assets
 
 Network marks are bundled locally from [Web3 Icons](https://web3icons.io/) via @web3icons/core 4.0.62 (MIT).
 
-The English list is the [BIP39 word list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). The inline marks use the [Telegram icon](https://telegram.org/img/website_icon.svg?4) and an adapted [TON icon](https://ton.org/assets/favicon.svg).
+[english.txt](english.txt) is the [BIP39 word list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). [english-large.txt](english-large.txt) holds the 105,145 words of 3–9 letters from the public domain [ENABLE list](https://github.com/dolph/dictionary/blob/master/enable1.txt). It only supplies search targets and is never used for seed phrases. The inline marks use the [Telegram icon](https://telegram.org/img/website_icon.svg?4) and an adapted [TON icon](https://ton.org/assets/favicon.svg).
