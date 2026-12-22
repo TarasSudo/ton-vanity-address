@@ -142,7 +142,9 @@
   // ui.js
   var workerURL = URL.createObjectURL(new Blob([search_default], { type: "text/javascript" }));
   var $ = (id) => document.getElementById(id);
-  var controls = [$("gpu"), $("wallet"), $("suffix"), $("mode"), $("threads")];
+  var radios = [...document.querySelectorAll(".seg input")];
+  var choice = (name) => radios.find((x) => x.name === name && x.checked).value;
+  var controls = [$("gpu"), $("suffix"), $("threads"), ...radios];
   controls.push($("minimum"), $("prefix"), $("single"), $("dictionary"));
   var evm = Object.keys(networks).filter((name) => networks[name].format === "evm");
   var groups = Object.keys(networks).filter((name) => !evm.includes(name) || name === "Ethereum");
@@ -157,7 +159,9 @@
     box.checked = name === "TON";
     box.onchange = configure;
     checks.push(box);
-    label.append(logo(name), display(name), box);
+    const title = document.createElement("span");
+    title.textContent = display(name);
+    label.append(box, logo(name), title);
     $("chain").append(label);
   }
   controls.push(...checks, $("source"), $("file"), $("fix"));
@@ -169,8 +173,56 @@
   var base58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   var base32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
   var alphabets = { ton: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-", evm: "0123456789abcdefABCDEF", sol: base58, base58, taproot: base32, cash: base32 };
+  var examples = {
+    TON: ["_OK", "BOT", "-TON"],
+    Bitcoin: ["sats", "777", "ace"],
+    Ethereum: ["C0FFEE", "cafe", "888"],
+    Solana: ["Sun", "moon", "777"],
+    TRON: ["TRX", "USDT", "888"],
+    Zcash: ["ZEC", "zk", "777"],
+    Dogecoin: ["Doge", "wow", "777"],
+    Litecoin: ["ltc", "777", "ace"],
+    "Bitcoin Cash": ["cash", "777", "ace"]
+  };
+  var commonExamples = ["777", "ace", "cafe"];
+  var selection = () => checks.filter((box) => box.checked).map((box) => box.value);
+  var lettersOf = (name) => alphabets[networks[name].format];
+  var lowerOnly = (names) => names.length > 0 && names.every((name) => lettersOf(name) === base32);
+  var caseMode = () => lowerOnly(selection()) ? "any" : choice("mode");
+  var shared = (names) => [...alphabets.ton].filter((c) => names.every((name) => lettersOf(name).includes(c)));
+  function suggest(names) {
+    const allowed = shared(names);
+    const pool = [];
+    for (let i = 0; i < 3; i++) for (const name of names) pool.push(examples[name][i]);
+    return [.../* @__PURE__ */ new Set([...pool, ...commonExamples])].filter((x) => [...x].every((c) => allowed.includes(c))).slice(0, 3);
+  }
+  function ranges(names) {
+    const allowed = new Set(shared(names)), parts = [];
+    for (const line of ["0123456789", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"]) {
+      for (const run of [...line].map((c) => allowed.has(c) ? c : " ").join("").split(/ +/)) {
+        if (run) parts.push(run.length < 3 ? [...run].join(" ") : run[0] + "\u2013" + run.at(-1));
+      }
+    }
+    for (const c of "_-") if (allowed.has(c)) parts.push(c);
+    return parts.join(" ");
+  }
+  var mixed = (text) => {
+    const [a, b] = [0, 1].map((odd) => [...text.toLowerCase()].map((c, i) => i % 2 === odd ? c : c.toUpperCase()).join(""));
+    return a === text ? b : a;
+  };
+  function showGuidance(names, entries) {
+    const known = names.length ? names : ["TON"];
+    const suggested = suggest(known);
+    $("suffix").placeholder = suggested.join(", ");
+    $("hint").textContent = tr("allowed") + " " + ranges(known);
+    $("caseOptions").hidden = lowerOnly(names);
+    const letters = (x) => /[a-z]/i.test(x);
+    const text = (useDictionary ? "" : entries.find(letters) || suggested.find(letters)) || "Word";
+    const samples = { exact: text, any: mixed(text), lower: text.toLowerCase(), upper: text.toUpperCase(), uniform: text.toLowerCase() + " / " + text.toUpperCase() };
+    for (const input of radios) if (input.name === "mode") input.nextElementSibling.textContent = samples[input.value];
+  }
   function optionCount(c, format) {
-    if ($("mode").value !== "any") return 1;
+    if (caseMode() !== "any") return 1;
     const low = c.toLowerCase(), up = c.toUpperCase();
     return Number(alphabets[format].includes(low)) + Number(up !== low && alphabets[format].includes(up));
   }
@@ -207,6 +259,8 @@
     complete: ["All targets found", "\u0423\u0441\u0456 \u0446\u0456\u043B\u0456 \u0437\u043D\u0430\u0439\u0434\u0435\u043D\u043E"],
     error: ["Error", "\u041F\u043E\u043C\u0438\u043B\u043A\u0430"],
     failed: ["Check HTTPS and Web Crypto support.", "\u041F\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u043F\u0456\u0434\u0442\u0440\u0438\u043C\u043A\u0443 Web Crypto \u0442\u0430 \u0434\u043E\u0441\u0442\u0443\u043F \u0447\u0435\u0440\u0435\u0437 HTTPS."],
+    allowed: ["Up to 9 characters:", "\u0414\u043E 9 \u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432:"],
+    blank: ["Enter an ending for the address.", "\u0412\u0432\u0435\u0434\u0456\u0442\u044C \u0437\u0430\u043A\u0456\u043D\u0447\u0435\u043D\u043D\u044F \u0430\u0434\u0440\u0435\u0441\u0438."],
     invalid: ["Use 1\u20139 valid characters per ending.", "\u0412\u0432\u0435\u0434\u0456\u0442\u044C \u043F\u043E 1\u20139 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u0438\u0445 \u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432 \u0434\u043B\u044F \u043A\u043E\u0436\u043D\u043E\u0433\u043E \u0437\u0430\u043A\u0456\u043D\u0447\u0435\u043D\u043D\u044F."],
     limit: ["Enter up to 10 endings.", "\u0412\u0432\u0435\u0434\u0456\u0442\u044C \u0449\u043E\u043D\u0430\u0439\u0431\u0456\u043B\u044C\u0448\u0435 10 \u0437\u0430\u043A\u0456\u043D\u0447\u0435\u043D\u044C."],
     stop: ["\u25A0\u3000Stop search", "\u25A0\u3000\u0417\u0443\u043F\u0438\u043D\u0438\u0442\u0438"],
@@ -223,21 +277,21 @@
   var labels = document.querySelectorAll("[data-uk]");
   for (const el of labels) el.dataset.en = el.textContent;
   function showError() {
-    $("error").textContent = errorKey ? tr(errorKey) + (errorKey === "badFile" && badEntry ? " \u2192 " + badEntry.slice(0, 24) : "") : "";
+    $("error").textContent = errorKey && (errorKey !== "blank" || asked) ? tr(errorKey) + (errorKey === "badFile" && badEntry ? " \u2192 " + badEntry.slice(0, 24) : "") : "";
   }
   function showStatus() {
     $("gpuStatus").textContent = gpuStatus ? tr(gpuStatus) : "";
     $("state").textContent = statusKey ? tr(statusKey) : $("state").dataset[language];
     showError();
     $("toggle").textContent = statusKey === "running" ? tr("stop") : $("toggle").dataset[language];
-    $("engine").textContent = engine ? engine + " \xB7 " + tr("threads") + " \xB7 " + $("threads").value : $("engine").dataset[language];
+    $("engine").textContent = engine ? engine + " \xB7 " + tr("threads") + " \xB7 " + $("threads").value : "";
   }
   var probability = 0;
   var chances = {};
   function chanceOf(ending, kind) {
     const chain = groupOf(kind);
     const format = networks[chain].format;
-    const any = $("mode").value === "any";
+    const any = caseMode() === "any";
     if (chain === "TON") return (any ? 2 ** ending.replace(/[^a-z]/gi, "").length : 1) / 64 ** ending.length;
     if (format === "evm") return 1 / 16 ** ending.length / (any ? 1 : 2 ** ending.replace(/[0-9]/g, "").length);
     let chance = 1;
@@ -309,6 +363,7 @@
       const n = opt.value;
       opt.textContent = language === "uk" ? "\u0412\u0456\u0434 " + n + " \u043B\u0456\u0442\u0435\u0440" : n + "+ letters";
     }
+    showGuidance(selection(), endings());
     for (const card of $("list").children) translateCard(card);
     renderTabs();
     showStatus();
@@ -318,6 +373,8 @@
     estimate();
     progress();
   }
+  var endings = () => [...new Set($("suffix").value.split(/[\s,;]+/).filter(Boolean))];
+  var asked = false;
   var useDictionary = false;
   var trackTargets = false;
   var targets = {};
@@ -375,6 +432,7 @@
   function progress() {
     $("progress").replaceChildren();
     showNotes();
+    if (kinds.length < 2 && !trackTargets) return;
     for (const kind of kinds) {
       const row = document.createElement("div");
       row.className = "tally";
@@ -415,8 +473,9 @@
   }
   function configure() {
     $("runCount").textContent = "0";
-    const selected = checks.filter((box) => box.checked).map((box) => box.value);
-    const wallet = $("wallet").value;
+    const selected = selection();
+    const wallet = choice("wallet");
+    $("group").hidden = !selected.includes("Ethereum");
     $("walletOptions").hidden = !selected.includes("TON");
     $("tabs").hidden = $("suffix").value.trim() !== "taras";
     $("filters").hidden = !useDictionary;
@@ -425,16 +484,17 @@
     $("dictionary").setAttribute("aria-pressed", String(useDictionary));
     $("preview").textContent = selected.length === 1 ? (networks[selected[0]].prefix ?? "0x") + "\u2026" : "\u2026";
     const own = useDictionary && $("source").value === "custom";
-    const entries = useDictionary ? own ? custom : lists[$("source").value] : [...new Set($("suffix").value.split(/[\s,;]+/).filter(Boolean))];
+    const entries = useDictionary ? own ? custom : lists[$("source").value] : endings();
+    showGuidance(selected, entries);
     const invalid = !entries.length || entries.some((x) => !/^[a-zA-Z0-9_-]{1,9}$/.test(x));
-    errorKey = !selected.length ? "choose" : own && !entries.length ? fileError || "file" : !useDictionary && entries.length > 10 ? "limit" : invalid ? "invalid" : "";
+    errorKey = !selected.length ? "choose" : own && !entries.length ? fileError || "file" : !useDictionary && !entries.length ? "blank" : !useDictionary && entries.length > 10 ? "limit" : invalid ? "invalid" : "";
     trackTargets = useDictionary || entries.length > 1;
     kinds = [];
     targets = {};
     done = {};
     counts = {};
     notes = [];
-    const mode = $("mode").value;
+    const mode = caseMode();
     const prefixes = !useDictionary ? [""] : $("prefix").value === "both" ? ["_", "-"] : [$("prefix").value];
     const filtered = useDictionary ? entries.filter((x) => Math.max(1, x.replace(/^[_-]/, "").length) >= Number($("minimum").value)) : entries;
     const unique = /* @__PURE__ */ new Set();
@@ -466,7 +526,10 @@
     showError();
     progress();
   }
-  $("suffix").oninput = configure;
+  $("suffix").oninput = () => {
+    asked = false;
+    configure();
+  };
   $("fix").onclick = () => {
     autoFix = !autoFix;
     configure();
@@ -479,10 +542,14 @@
     useDictionary = false;
     configure();
   };
-  for (const id of ["prefix", "minimum", "mode", "wallet"]) $(id).onchange = configure;
+  for (const input of [$("prefix"), $("minimum"), ...radios]) input.onchange = configure;
   var maxThreads = Math.min(32, navigator.hardwareConcurrency || 4);
-  for (let i = 1; i <= maxThreads; i++) $("threads").add(new Option(i, i));
+  $("threads").max = maxThreads;
   $("threads").value = Math.ceil(maxThreads / 2);
+  $("threads").oninput = () => {
+    $("threadCount").textContent = $("threads").value + " / " + maxThreads;
+  };
+  $("threads").oninput();
   var matchLimit = 500;
   var runMatches = 0;
   var results = [];
@@ -539,6 +606,8 @@
     if (card.querySelector("a").hasAttribute("href")) card.querySelector("a").title = tr("open");
   }
   function renderTabs() {
+    $("emptyNote").hidden = results.length > 0;
+    $("resultNote").hidden = $("resultTabs").hidden = !results.length;
     const totals = /* @__PURE__ */ new Map([["all", results.length]]);
     for (const hit of results) {
       const name = groupOf(hit.wallet);
@@ -685,9 +754,11 @@
   }
   $("toggle").onclick = () => {
     if (workers.length) return stop();
+    asked = true;
     configure();
+    if (errorKey === "blank") $("suffix").focus();
     if (errorKey) return;
-    const mode = $("mode").value;
+    const mode = caseMode();
     $("eta").textContent = "\u2014";
     engine = "";
     startProbability();
@@ -770,14 +841,15 @@
   var hints = {
     chain: ["Check multiple networks to test the same phrase on each. EVM counts once.", "\u0412\u0438\u0431\u0435\u0440\u0456\u0442\u044C \u043A\u0456\u043B\u044C\u043A\u0430 \u043C\u0435\u0440\u0435\u0436 \u0434\u043B\u044F \u043F\u0435\u0440\u0435\u0432\u0456\u0440\u043A\u0438 \u043E\u0434\u043D\u0456\u0454\u0457 \u0444\u0440\u0430\u0437\u0438. EVM \u0440\u0430\u0445\u0443\u0454\u0442\u044C\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437."],
     wallet: ["Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.", "Telegram \u0432\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u043E\u0432\u0443\u0454 WalletTg \u0437 12 + 12 \u0441\u043B\u043E\u0432\u0430\u043C\u0438 \u0439 \u043E\u043A\u0440\u0435\u043C\u043E\u044E \u0430\u043A\u0442\u0438\u0432\u0430\u0446\u0456\u0454\u044E. W5R1 \u0432\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u043E\u0432\u0443\u0454 12 \u0441\u043B\u0456\u0432. \xAB\u041E\u0431\u0438\u0434\u0432\u0430\xBB \u043F\u0435\u0440\u0435\u0432\u0456\u0440\u044F\u0454 \u0434\u0432\u0430 \u0444\u043E\u0440\u043C\u0430\u0442\u0438 \u0434\u043B\u044F \u043A\u043E\u0436\u043D\u043E\u0457 \u0444\u0440\u0430\u0437\u0438."],
-    suffix: ["Enter one ending for continuous search, or up to ten for one match per target.", "\u041E\u0434\u043D\u0435 \u0437\u0430\u043A\u0456\u043D\u0447\u0435\u043D\u043D\u044F \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0454 \u0431\u0435\u0437\u043F\u0435\u0440\u0435\u0440\u0432\u043D\u0438\u0439 \u043F\u043E\u0448\u0443\u043A, \u0441\u043F\u0438\u0441\u043E\u043A \u0434\u043E \u0434\u0435\u0441\u044F\u0442\u0438 \u0434\u0430\u0454 \u043F\u043E \u0437\u0431\u0456\u0433\u0443 \u043D\u0430 \u0446\u0456\u043B\u044C."],
+    suffix: ["Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.", "\u041E\u0434\u043D\u0435 \u0437\u0430\u043A\u0456\u043D\u0447\u0435\u043D\u043D\u044F \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0454 \u0431\u0435\u0437\u043F\u0435\u0440\u0435\u0440\u0432\u043D\u0438\u0439 \u043F\u043E\u0448\u0443\u043A, \u0441\u043F\u0438\u0441\u043E\u043A \u0434\u043E \u0434\u0435\u0441\u044F\u0442\u0438 \u0434\u0430\u0454 \u043F\u043E \u0437\u0431\u0456\u0433\u0443 \u043D\u0430 \u0446\u0456\u043B\u044C. \u0420\u043E\u0437\u0434\u0456\u043B\u044F\u0439\u0442\u0435 \u0457\u0445 \u043A\u043E\u043C\u0430\u043C\u0438, \u043F\u0440\u043E\u0431\u0456\u043B\u0430\u043C\u0438 \u0430\u0431\u043E \u043D\u043E\u0432\u0438\u043C\u0438 \u0440\u044F\u0434\u043A\u0430\u043C\u0438."],
     mode: ["As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.", "\u0422\u043E\u0447\u043D\u0438\u0439 \u0440\u0435\u0436\u0438\u043C \u0432\u0440\u0430\u0445\u043E\u0432\u0443\u0454 \u0440\u0435\u0433\u0456\u0441\u0442\u0440. \u0411\u0443\u0434\u044C-\u044F\u043A\u0438\u0439 \u0434\u043E\u043F\u0443\u0441\u043A\u0430\u0454 \u0437\u043C\u0456\u0448\u0430\u043D\u0456 \u043B\u0456\u0442\u0435\u0440\u0438. \u041C\u0430\u043B\u0456 \u0430\u0431\u043E \u0432\u0435\u043B\u0438\u043A\u0456 \u043F\u0440\u0438\u0439\u043C\u0430\u0454 \u043E\u0431\u0438\u0434\u0432\u0430 \u043E\u0434\u043D\u043E\u0440\u0456\u0434\u043D\u0456 \u0432\u0430\u0440\u0456\u0430\u043D\u0442\u0438."],
     source: ["english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.", "english.txt \u043C\u0456\u0441\u0442\u0438\u0442\u044C \u043F\u043E\u0448\u0438\u0440\u0435\u043D\u0456 \u0441\u043B\u043E\u0432\u0430. ENABLE \u2014 \u0432\u0435\u043B\u0438\u043A\u0438\u0439 \u0441\u043B\u043E\u0432\u043D\u0438\u043A \u0456\u0437 \u0440\u0456\u0434\u043A\u0456\u0441\u043D\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438. \u0412\u043B\u0430\u0441\u043D\u0438\u0439 TXT \u0447\u0438\u0442\u0430\u0454\u0442\u044C\u0441\u044F \u043D\u0430 \u043F\u0440\u0438\u0441\u0442\u0440\u043E\u0457, \u043F\u043E\u0432\u0442\u043E\u0440\u0438 \u0440\u0430\u0445\u0443\u044E\u0442\u044C\u0441\u044F \u043E\u0434\u0438\u043D \u0440\u0430\u0437."],
     minimum: ["Minimum length of an entry, excluding a leading _ or -.", "\u041D\u0430\u0439\u043C\u0435\u043D\u0448\u0430 \u0434\u043E\u0432\u0436\u0438\u043D\u0430 \u0437\u0430\u043F\u0438\u0441\u0443 \u0431\u0435\u0437 \u043F\u043E\u0447\u0430\u0442\u043A\u043E\u0432\u043E\u0433\u043E _ \u0430\u0431\u043E -."],
     prefix: ["Add _ or - directly before each dictionary word.", "\u0414\u043E\u0434\u0430\u0454 _ \u0430\u0431\u043E - \u043F\u0435\u0440\u0435\u0434 \u0441\u043B\u043E\u0432\u043E\u043C \u0437\u0456 \u0441\u043B\u043E\u0432\u043D\u0438\u043A\u0430."],
     threads: ["More threads may speed up search and increase battery use.", "\u0411\u0456\u043B\u044C\u0448\u0435 \u043F\u043E\u0442\u043E\u043A\u0456\u0432 \u043C\u043E\u0436\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0438\u0442\u0438 \u043F\u043E\u0448\u0443\u043A \u0456 \u0437\u0431\u0456\u043B\u044C\u0448\u0438\u0442\u0438 \u0432\u0438\u0442\u0440\u0430\u0442\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0457."],
     gpu: ["Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.", "\u0414\u043E\u0434\u0430\u0442\u043A\u043E\u0432\u0435 \u043F\u0440\u0438\u0441\u043A\u043E\u0440\u0435\u043D\u043D\u044F \u043D\u0430 \u0432\u0456\u0434\u0435\u043E\u043A\u0430\u0440\u0442\u0456. \u0417\u0430\u043F\u0443\u0441\u043A \u0442\u0440\u0438\u0432\u0430\u0454 \u043A\u0456\u043B\u044C\u043A\u0430 \u0441\u0435\u043A\u0443\u043D\u0434, \u0448\u0432\u0438\u0434\u043A\u0456\u0441\u0442\u044C \u0437\u0430\u043B\u0435\u0436\u0438\u0442\u044C \u0432\u0456\u0434 \u043F\u0440\u0438\u0441\u0442\u0440\u043E\u044E."],
-    toggle: ["Start locally or stop and keep matches in this tab.", "\u0417\u0430\u043F\u0443\u0441\u043A\u0430\u0454 \u043F\u043E\u0448\u0443\u043A \u043D\u0430 \u043F\u0440\u0438\u0441\u0442\u0440\u043E\u0457 \u0430\u0431\u043E \u0437\u0443\u043F\u0438\u043D\u044F\u0454 \u0437\u0456 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u043D\u044F\u043C \u0437\u0431\u0456\u0433\u0456\u0432 \u0443 \u0432\u043A\u043B\u0430\u0434\u0446\u0456."],
+    eta: ["Based on your current speed. A match may come sooner or later.", "\u041E\u0446\u0456\u043D\u043A\u0430 \u0437\u0430 \u043F\u043E\u0442\u043E\u0447\u043D\u043E\u044E \u0448\u0432\u0438\u0434\u043A\u0456\u0441\u0442\u044E. \u0417\u0431\u0456\u0433 \u043C\u043E\u0436\u0435 \u0437\u2019\u044F\u0432\u0438\u0442\u0438\u0441\u044F \u0440\u0430\u043D\u0456\u0448\u0435 \u0430\u0431\u043E \u043F\u0456\u0437\u043D\u0456\u0448\u0435."],
+    run: ["Search stops after 500 matches per run or when all list targets are found.", "\u041F\u043E\u0448\u0443\u043A \u0437\u0443\u043F\u0438\u043D\u0438\u0442\u044C\u0441\u044F \u043F\u0456\u0441\u043B\u044F 500 \u0437\u0431\u0456\u0433\u0456\u0432 \u0437\u0430 \u0437\u0430\u043F\u0443\u0441\u043A \u0430\u0431\u043E \u043A\u043E\u043B\u0438 \u0437\u043D\u0430\u0439\u0434\u0435\u043D\u043E \u0432\u0441\u0456 \u0446\u0456\u043B\u0456 \u0441\u043F\u0438\u0441\u043A\u0443."],
     tabs: ["Search your own list or the English word list.", "\u0428\u0443\u043A\u0430\u0439\u0442\u0435 \u0437\u0430 \u0432\u043B\u0430\u0441\u043D\u0438\u043C \u0441\u043F\u0438\u0441\u043A\u043E\u043C \u0430\u0431\u043E \u0430\u043D\u0433\u043B\u0456\u0439\u0441\u044C\u043A\u0438\u043C \u0441\u043B\u043E\u0432\u043D\u0438\u043A\u043E\u043C."],
     save: ["Download all matches in this tab, including plaintext recovery phrases.", "\u0417\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0443\u0454 \u0432\u0441\u0456 \u0437\u0431\u0456\u0433\u0438 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0440\u0430\u0437\u043E\u043C \u0456\u0437 \u0432\u0456\u0434\u043A\u0440\u0438\u0442\u0438\u043C\u0438 \u0444\u0440\u0430\u0437\u0430\u043C\u0438 \u0432\u0456\u0434\u043D\u043E\u0432\u043B\u0435\u043D\u043D\u044F."]
   };
@@ -804,7 +876,7 @@
     tip.style.top = (rect.bottom + tip.offsetHeight + 10 < innerHeight ? rect.bottom + 6 : rect.top - tip.offsetHeight - 6) + "px";
   }
   for (const id of Object.keys(hints)) {
-    const target = document.querySelector('label[for="' + id + '"]') || (id === "gpu" ? $("gpu").parentNode : $(id));
+    const target = document.querySelector('[data-hint="' + id + '"],label[for="' + id + '"]') || (id === "gpu" ? $("gpu").parentNode : $(id));
     const wrap = document.createElement("div");
     wrap.className = "hint-wrap";
     if (id === "tabs") wrap.classList.add("tab-help");
