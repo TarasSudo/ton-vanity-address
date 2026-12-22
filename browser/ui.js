@@ -29,6 +29,7 @@ for(const name of groups){
   $('chain').append(label);
 }
 controls.push(...checks,$('source'),$('file'),$('fix'));
+$('group').querySelector('summary').append(logo('Ethereum'));
 for(const name of evm){
   const item=document.createElement('span');
   item.append(logo(name),name);
@@ -64,6 +65,18 @@ function ranges(names){
   for(const c of '_-') if(allowed.has(c)) parts.push(c);
   return parts.join(' ');
 }
+// Fields that concern only some networks carry their logos. Fields for every selected network carry none.
+function showIcons(names){
+  const cased=names.filter(name=>lettersOf(name)!==base32);
+  const owners={wallet:['TON'],prefix:['TON'],mode:cased.length<names.length?cased:[]};
+  for(const coins of document.querySelectorAll('.coins')){
+    const own=owners[coins.dataset.field]||[];
+    coins.hidden=!own.length;
+    coins.replaceChildren(...own.map(logo));
+    coins.title=own.map(display).join(', ');
+    coins.setAttribute('aria-label',coins.title);
+  }
+}
 // Alternating case that differs from the text itself whenever it has letters.
 const mixed=text=>{
   const [a,b]=[0,1].map(odd=>[...text.toLowerCase()].map((c,i)=>i%2===odd?c:c.toUpperCase()).join(''));
@@ -76,6 +89,8 @@ function showGuidance(names,entries){
   $('suffix').placeholder=suggested.join(', ');
   $('hint').textContent=tr('allowed')+' '+ranges(known);
   $('caseOptions').hidden=lowerOnly(names);
+  $('prefixOptions').hidden=!names.includes('TON');
+  showIcons(names);
   const letters=x=>/[a-z]/i.test(x);
   const text=(useDictionary?'':entries.find(letters)||suggested.find(letters))||'Word';
   const samples={exact:text,any:mixed(text),lower:text.toLowerCase(),upper:text.toUpperCase(),uniform:text.toLowerCase()+' / '+text.toUpperCase()};
@@ -90,7 +105,7 @@ function optionCount(c,format){
 const lists={builtin:dictionary.trim().split(/\s+/),large:large.trim().split(/\s+/)};
 let kinds=[], engine='', statusKey='', errorKey='';
 let language='en';
-let gpuStatus='';
+let gpuActive=false;
 const copy={
   all:['All','Усі'],
   choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
@@ -108,9 +123,6 @@ const copy={
   base32:['Lowercase only · qpzry9x8gf2tvdw0s3jn54khce6mua7l','Лише малі · qpzry9x8gf2tvdw0s3jn54khce6mua7l'],
   Ethereum:['1–9 hex characters (0–9, a–f, A–F). Case follows EIP-55.','1–9 символів (0–9, a–f, A–F). Регістр за EIP-55.'],
   Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
-  warming:['Checking WebGPU… CPU search is running.','Перевірка WebGPU… Пошук на CPU триває.'],
-  active:['WebGPU active · matches verified on CPU','WebGPU працює · збіги перевіряє CPU'],
-  fallback:['WebGPU unavailable or failed the check. CPU search continues.','WebGPU недоступний або не пройшов перевірку. Пошук на CPU триває.'],
   running:['Searching','Пошук триває'],
   stopped:['Stopped','Зупинено'],
   capped:['500 matches reached','Знайдено 500 гаманців'],
@@ -138,11 +150,10 @@ function showError(){
   $('error').textContent=errorKey&&(errorKey!=='blank'||asked)?tr(errorKey)+(errorKey==='badFile'&&badEntry?' → '+badEntry.slice(0,24):''):'';
 }
 function showStatus(){
-  $('gpuStatus').textContent=gpuStatus?tr(gpuStatus):'';
   $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
   showError();
   $('toggle').textContent=statusKey==='running'?tr('stop'):$('toggle').dataset[language];
-  $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value:'';
+  $('engine').textContent=engine?engine+' · '+tr('threads')+' · '+$('threads').value+(gpuActive?' · WebGPU':''):'';
 }
 let probability=0;
 // Chance per attempt for each network, split by ending length to keep precision.
@@ -277,7 +288,10 @@ function showNotes(){
     }
     const name=document.createElement('b');
     name.textContent=note.names.map(display).join(', ');
-    row.append(name,' — '+parts.join('; '));
+    const coins=document.createElement('span');
+    coins.className='note-coins';
+    coins.append(...note.names.map(logo));
+    row.append(coins,name,' — '+parts.join('; '));
     return row;
   }));
   $('fix').hidden=!autoFix && !notes.some(note=>note.fixable);
@@ -346,7 +360,8 @@ function configure(){
   trackTargets=useDictionary || entries.length>1;
   kinds=[];targets={};done={};counts={};notes=[];
   const mode=caseMode();
-  const prefixes=!useDictionary?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
+  // Only TON addresses contain _ and -.
+  const prefixes=!useDictionary||!selected.includes('TON')?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
   const filtered=useDictionary?entries.filter(x=>Math.max(1,x.replace(/^[_-]/,'').length)>=Number($('minimum').value)):entries;
   const unique=new Set();
   if(!errorKey) for(const word of filtered){
@@ -402,6 +417,14 @@ $('language').onchange=()=>{
 configure();
 translate();
 $('toggle').disabled=false;
+// Offer the GPU only where a hardware adapter exists. Elsewhere the search runs on the CPU.
+(async()=>{
+  let adapter;
+  try {adapter=await navigator.gpu?.requestAdapter()} catch {}
+  if(adapter && !adapter.info?.isFallbackAdapter) return;
+  $('gpu').checked=false;
+  $('gpuOption').parentNode.hidden=true;
+})();
 const ctx = document.querySelector('canvas').getContext('2d');
 function plot() {
   ctx.clearRect(0,0,840,154);
@@ -556,7 +579,6 @@ function stop(error='') {
   estimate();
   for(const c of controls) c.disabled=false;
 
-  gpuStatus='';
   statusKey=error?'error':'stopped';
   errorKey=error;
   showStatus();
@@ -578,7 +600,7 @@ $('toggle').onclick=()=>{
   engine='';
   startProbability();
   for(const c of controls) c.disabled=true;
-  gpuStatus=$('gpu').checked?'warming':'';
+  gpuActive=false;
   statusKey='running';
   showStatus();
   $('toggle').className='stop';
@@ -604,7 +626,7 @@ $('toggle').onclick=()=>{
         if(!gpu) return failed();
         workers.splice(workers.indexOf(w),1);
         w.terminate();
-        gpuStatus='fallback';
+        gpuActive=false;
         showStatus();
       }
       w.onerror=workerFailed;
@@ -612,7 +634,7 @@ $('toggle').onclick=()=>{
         if(!workers.includes(w)) return;
         if(data.error) return workerFailed();
         if(data.engine){
-          if(gpu) gpuStatus='active';
+          if(gpu) gpuActive=true;
           else engine=data.engine;
           showStatus();
           return;
@@ -661,7 +683,7 @@ const hints={
   minimum:['Minimum length of an entry, excluding a leading _ or -.', 'Найменша довжина запису без початкового _ або -.'],
   prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
   threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
-  gpu:['Optional GPU acceleration. Startup takes a few seconds and speed depends on your device.', 'Додаткове прискорення на відеокарті. Запуск триває кілька секунд, швидкість залежить від пристрою.'],
+  gpu:['Speeds up search with your graphics card. Turn it off if the device heats up or the screen lags. If the GPU fails, search continues on the CPU.', 'Прискорює пошук відеокартою. Вимкніть, якщо пристрій гріється або екран гальмує. Якщо відеокарта не спрацює, пошук триватиме на процесорі.'],
   eta:['Based on your current speed. A match may come sooner or later.','Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.'],
   run:['Search stops after 500 matches per run or when all list targets are found.','Пошук зупиниться після 500 збігів за запуск або коли знайдено всі цілі списку.'],
   tabs:['Search your own list or the English word list.','Шукайте за власним списком або англійським словником.'],
@@ -700,12 +722,20 @@ for(const id of Object.keys(hints)){
   button.textContent='i';
   button.setAttribute('aria-label','Info');
   wrap.append(target,button);
+  if(['wallet','prefix','mode'].includes(id)){
+    const coins=document.createElement('span');
+    coins.className='coins';
+    coins.dataset.field=id;
+    coins.setAttribute('role','img');
+    button.before(coins);
+  }
   button.onpointerenter=e=>{if(e.pointerType==='mouse')showHint(button,id)};
   button.onpointerleave=e=>{if(e.pointerType==='mouse')hideHint()};
   button.onfocus=()=>{if(button.matches(':focus-visible'))showHint(button,id)};
   button.onblur=hideHint;
   button.onclick=()=>showHint(button,id);
 }
+showIcons(selection());
 document.addEventListener('pointerdown',e=>{if(e.target!==currentHint)hideHint()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHint()});
 window.addEventListener('scroll',hideHint);

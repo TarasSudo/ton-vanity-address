@@ -42,7 +42,7 @@
 <section>
 <span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейни">Blockchains</span>
 <div id="chain" role="group" aria-labelledby="chainLabel"></div>
-<details id="group" hidden><summary data-uk="Які 11 мереж входять в EVM?">Which 11 networks are in EVM?</summary>
+<details id="group" hidden><summary><span data-uk="Які 11 мереж входять в EVM?">Which 11 networks are in EVM?</span></summary>
 <p data-uk="Спільна адреса 0x для всіх цих мереж. Один збіг, окремі баланси.">One 0x address works across these networks. Each match counts once. Balances are separate.</p>
 <div id="members"></div></details>
 <div id="walletOptions"><span class="label" id="walletLabel" data-hint="wallet" data-uk="Для якого гаманця?">Wallet type</span>
@@ -62,8 +62,8 @@
 <small data-uk="Локальний TXT · по одному закінченню в рядку або через кому. 1–9 символів.">Local TXT · one ending per line or comma-separated. 1–9 characters.</small></div>
 <label for="minimum" data-uk="Мінімум літер">Minimum letters</label>
 <select id="minimum"></select>
-<label for="prefix" data-uk="Символ перед словом">Prefix</label>
-<select id="prefix"><option value="" data-uk="Без символу">No prefix</option><option>_</option><option>-</option><option value="both" data-uk="Обидва варіанти · _ або -">Both · _ or -</option></select>
+<div id="prefixOptions"><label for="prefix" data-uk="Символ перед словом">Prefix</label>
+<select id="prefix"><option value="" data-uk="Без символу">No prefix</option><option>_</option><option>-</option><option value="both" data-uk="Обидва варіанти · _ або -">Both · _ or -</option></select></div>
 </div>
 <div id="chainHint" role="status"></div><button id="fix" type="button" hidden></button>
 <div id="caseOptions"><span class="label" id="modeLabel" data-hint="mode" data-uk="Регістр">Letter case</span>
@@ -74,10 +74,9 @@
 <label><input type="radio" name="mode" value="upper"><b></b><span data-uk="Лише великі">Uppercase</span></label>
 <label><input type="radio" name="mode" value="uniform"><b></b><span data-uk="Малі або великі">Either one</span></label>
 </div></div>
-<label for="threads" data-uk="Потоки процесора">CPU threads</label>
+<div class="power"><label for="threads" data-uk="Потоки процесора">CPU threads</label>
+<label class="gpu" id="gpuOption"><span>GPU</span><input type="checkbox" role="switch" id="gpu" checked></label></div>
 <div class="range"><input type="range" id="threads" min="1" step="1"><output id="threadCount" for="threads"></output></div>
-<label class="gpu"><input type="checkbox" id="gpu"> <span data-uk="Додати WebGPU до пошуку на CPU">Use WebGPU alongside CPU</span></label>
-<small id="gpuStatus" role="status"></small>
 <button id="toggle" disabled data-uk="▶　Почати пошук">▶　Start search</button>
 <div id="error" role="alert"></div>
 </section>

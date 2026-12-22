@@ -29,7 +29,7 @@ Open http://127.0.0.1:8000/ in a modern browser. The static site consists of ind
 
 Open Developer Tools, select Network, clear the log and start a search for a short ending. The worker is bundled into app.js. Once Ready appears, disconnect before pressing Start. Observe the counter offline. You can inspect results and export locally while offline. For verification, build the reviewed source yourself. A hosted copy can differ from this repository.
 
-The optional [WebGPU worker](browser/gpu.js) runs alongside CPU workers. It checks a sample and each match against Web Crypto. Hardware and driver support vary. CPU workers continue if GPU initialization fails.
+The [WebGPU worker](browser/gpu.js) runs alongside CPU workers by default where a hardware adapter exists, and a small switch turns it off. It checks a sample and each match against Web Crypto. Hardware and driver support vary. CPU workers continue if GPU initialization fails.
 
 Ethereum uses the BIP39 path m/44'/60'/0'/0/0 and EIP-55 formatting. Solana uses m/44'/501'/0'/0' and Base58. Both export the path with each match.
 

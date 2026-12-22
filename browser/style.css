@@ -62,8 +62,6 @@ article a:hover{text-decoration:underline}
 @media(max-width:470px){header{gap:6px}.github{margin-left:auto;padding:7px}.github span{display:none}#language{padding:7px 4px;font-size:13px}header strong{font-size:15px}}
 @media(max-width:360px){header strong i{display:none}}
 
-.gpu{display:flex;align-items:center;gap:9px;cursor:pointer}
-.gpu input{width:18px;height:18px;margin:0;accent-color:#5deacb}
 .faq{background:#102633;border:1px solid #254455;border-radius:14px;margin-bottom:18px;padding:14px 18px}
 .faq summary{color:#71ead5;font-weight:600}
 .faq h3{font-size:16px;margin-bottom:5px}
@@ -73,7 +71,7 @@ article a:hover{text-decoration:underline}
 .hint-wrap .info{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;padding:0;border:1px solid #57748e;border-radius:50%;background:#172a3e;color:#b6d6ee;font:italic bold 14px Georgia}
 .info:hover,.info:focus-visible{outline:1px solid #67efd5}
 .tip{position:fixed;z-index:10;max-width:min(300px,90vw);background:#243e55;color:white;border:1px solid #62849b;border-radius:12px;padding:12px;box-shadow:0 5px 30px #0006;font-size:14px}
-.tab-help:has([hidden]){display:none}
+.tab-help:has(.tabs[hidden]){display:none}
 .tab-help .tabs{margin:0;flex:1}
 @media(max-width:410px){.results .hint-wrap{margin:0}.results .row{gap:5px}.results button#save{padding:9px 6px}}
 
@@ -136,8 +134,20 @@ small:empty{display:none}
 .hint-wrap .info{border-color:transparent;background:#1a2b3d;color:#7f9ab3;font-size:13px}
 .hint-wrap .info:hover,.hint-wrap .info:focus-visible{color:#d9ecfb}
 .row .hint-wrap{margin:0;color:#a0b1c7}
-.hint-wrap:has(.gpu){margin-bottom:16px}
 .input textarea,.seg b{font-family:Consolas,Menlo,monospace}
 #error:not(:empty){margin-top:12px}
 @media(max-width:420px){#chain{gap:6px}#chain label{font-size:13px}#hint{font-size:12px}.seg b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){#chain label,.seg label{transition:none}}
+.coins{display:inline-flex;gap:4px;flex-shrink:0}
+.coins .coin,#group summary .coin{width:18px;height:18px}
+#group summary .coin{margin-left:7px}
+#chainHint .note-coins{display:inline-flex;gap:3px;margin:0 6px 0 0;vertical-align:-3px}
+.note-coins .coin{width:16px;height:16px}
+.power{display:flex;justify-content:space-between;gap:10px}
+.gpu{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:400;color:#8fa5bd}
+.gpu input{appearance:none;width:28px;height:16px;margin:0;border-radius:9px;background:#34475c;cursor:inherit;transition:background .15s}
+.gpu input:before{content:"";display:block;width:12px;height:12px;margin:2px;border-radius:50%;background:#c4d3e2;transition:transform .15s}
+.gpu input:checked{background:#2f8f7d}
+.gpu input:checked:before{transform:translateX(12px)}
+.gpu input:focus-visible{outline:2px solid #a6fbea;outline-offset:2px}
+.gpu:has(:disabled){opacity:.5;cursor:default}
