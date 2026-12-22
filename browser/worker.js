@@ -125,8 +125,8 @@ async function accelerator() {
 }
 self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
   try {
-    const external=!!networks[kinds[0]];
-    const size=gpu?(external?128:2048):4;
+    const hasExternal=kinds.some(k=>networks[k]);
+    const size=gpu?(hasExternal?128:2048):4;
     const batch = gpu?await gpuBatch(size):await accelerator();
     if(gpu){
       const sample=Array.from({length:size},mnemonic);
@@ -143,13 +143,13 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
       const expected=getPublicKey(key);
       if(fastKey(key).every((b,i)=>b===expected[i])) getPublicKey=fastKey;
     } catch {}
-    const lengths = [...new Set(targets.map(t=>t.length))].sort((a,b)=>b-a);
-    const active = new Map(kinds.map(kind=>[kind,new Set(targets)]));
+    const active = new Map(kinds.map(kind=>[kind,new Set(targets[kind])]));
+    const lengths = new Map(kinds.map(kind=>[kind,[...new Set(targets[kind].map(t=>t.length))].sort((a,b)=>b-a)]));
     const ignoreCase = mode==='any';
-    function matches(address,remaining) {
+    function matches(address,remaining,sizes) {
       const key=ignoreCase ? address.toLowerCase() : address;
       const found=[];
-      for(const n of lengths) {
+      for(const n of sizes) {
         const tail=key.slice(-n);
         if(remaining.has(tail)) {
           found.push(tail);
@@ -169,15 +169,20 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
       if(gpu) pending=batch(next);
       const hits=[];
       for(let i=0;i<seeds.length;i++){
-        const network=kinds[0];
-        const pub=network==='Solana'?publicKey(seeds[i],[44,501,0,0]):external?null:publicKey(seeds[i]);
+        let tonKey;
         attempts++;
         for(const wallet of kinds){
           const remaining=active.get(wallet);
           if(!remaining.size) continue;
-          const address=external && wallet!=='Solana'?otherAddress(seeds[i],wallet):
-            wallet==='Solana'?base58.encode(pub):wallet==='W5R1'?w5Address(pub):tgAddress(pub);
-          const matched=matches(address,remaining);
+          const external=!!networks[wallet];
+          let address;
+          if(wallet==='Solana') address=base58.encode(publicKey(seeds[i],[44,501,0,0]));
+          else if(external) address=otherAddress(seeds[i],wallet);
+          else {
+            tonKey ??= publicKey(seeds[i]);
+            address=wallet==='W5R1'?w5Address(tonKey):tgAddress(tonKey);
+          }
+          const matched=matches(address,remaining,lengths.get(wallet));
           if(!matched.length) continue;
           if(gpu){
             const expected=await derive(phrases[i]);
@@ -189,6 +194,7 @@ self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
             activation:tg?'required':'app'};
           if(external){
             hit.path=pathFor(wallet);
+            if(wallet==='Ethereum') hit.group='EVM';
             hit.activation='none';
           }
           if(trackTargets) hit.matches=matched;

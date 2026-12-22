@@ -20,7 +20,7 @@
 <header><strong><i>▽</i> <span data-uk="Гарні адреси">Vanity Wallet</span></strong><span>●　Mainnet</span><a class="github" href="https://github.com/TarasSudo/ton-vanity-address" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&lt;/&gt;</span> GitHub</a><select id="language" aria-label="Language / Мова"><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></header>
 <main>
 <h1 data-uk="Підбір закінчення адреси">Find a custom wallet address</h1>
-<p data-uk="Виберіть мережу й закінчення. Пошук відбувається у вашому браузері.">Choose a network and an ending. Search runs in your browser.</p>
+<p data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
 <details class="faq">
 <summary data-uk="FAQ · Як працює пошук і як перевірити приватність?">FAQ · How does search work? Can I verify privacy?</summary>
 <h3 data-uk="Чому адреси 0x однакові?">Why do networks share a 0x address?</h3>
@@ -40,26 +40,32 @@
 </details>
 <div class="grid">
 <section>
-<label for="chain"><span data-uk="Блокчейн">Blockchain</span></label>
-<select id="chain"></select>
-<small id="path"></small>
+<label for="chain"><span data-uk="Блокчейни">Blockchains</span></label>
+<div id="chain"></div>
+<details id="group"><summary data-uk="Які 11 мереж входять в EVM?">Which 11 networks are in EVM?</summary>
+<p data-uk="Спільна адреса 0x для всіх цих мереж. Один збіг, окремі баланси.">One 0x address works across these networks. Each match counts once. Balances are separate.</p>
+<div id="members"></div></details>
 <div id="walletOptions"><label for="wallet" data-uk="Для якого гаманця?">Wallet type</label>
 <select id="wallet">
 <option value="WalletTg" selected data-uk="Тільки для Телеграм">Telegram only</option>
 <option value="W5R1" data-uk="Тільки W5R1">W5R1 only</option>
 <option value="both" data-uk="Обидва">Both</option>
 </select>
-</div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Словник · english.txt">Dictionary · english.txt</button></div>
+</div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
 <div class="input"><span id="preview">UQ…</span><textarea id="suffix" rows="2" placeholder="_OK, BOT, -TON" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint">_OK</textarea></div>
-<small id="chainHint" hidden></small><small id="hint" data-uk="Розділяйте комами, пробілами або новими рядками. По 1–9 символів (A–Z, a–z, 0–9, _ або -).">Separate with commas, spaces or new lines. Use 1–9 characters each (A–Z, a–z, 0–9, _ or -).</small></div>
+<small id="hint" data-uk="Розділяйте комами, пробілами або новими рядками. По 1–9 символів (A–Z, a–z, 0–9, _ або -).">Separate with commas, spaces or new lines. Use 1–9 characters each (A–Z, a–z, 0–9, _ or -).</small></div>
 <div id="filters" hidden>
-<label for="minimum" data-uk="Мінімум літер · english.txt">Minimum letters · english.txt</label>
+<label for="source" data-uk="Джерело слів">Word source</label>
+<select id="source"><option value="builtin">english.txt · 2 048</option><option value="custom" data-uk="Мій файл .txt">My .txt file</option></select>
+<div id="upload" hidden><input id="file" type="file" accept=".txt,text/plain">
+<small data-uk="Локальний TXT · по одному закінченню в рядку або через кому. 1–9 символів.">Local TXT · one ending per line or comma-separated. 1–9 characters.</small></div>
+<label for="minimum" data-uk="Мінімум літер">Minimum letters</label>
 <select id="minimum"></select>
 <label for="prefix" data-uk="Символ перед словом">Prefix</label>
 <select id="prefix"><option value="" data-uk="Без символу">No prefix</option><option>_</option><option>-</option><option value="both" data-uk="Обидва варіанти · _ або -">Both · _ or -</option></select>
 </div>
-<label for="mode" data-uk="Регістр">Letter case</label>
+<small id="chainHint"></small><label for="mode" data-uk="Регістр">Letter case</label>
 <select id="mode"><option value="exact" data-uk="Як введено">As entered</option><option value="any" data-uk="Будь-який">Any case</option><option value="uniform" data-uk="Лише малі або лише великі">All lowercase or all uppercase</option><option value="lower" data-uk="Лише малі">Lowercase only</option><option value="upper" data-uk="Лише великі">Uppercase only</option></select>
 <label for="threads" data-uk="Потоки процесора">CPU threads</label>
 <select id="threads"></select>
@@ -77,11 +83,8 @@
 <small data-uk="Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.">Based on your current speed. A match may come sooner or later.</small>
 <div class="row"><span data-uk="Перевірено фраз">Phrases checked</span><b id="total">0</b></div>
 <div class="row"><span data-uk="Час пошуку">Elapsed time</span><b id="clock">00:00:00</b></div>
-<div class="row"><span data-uk="Знайдено за запуск">Matches this run</span><b><span data-kind="W5R1"><svg class="wallet-icon" aria-hidden="true"><use href="#logo-W5R1"/></svg>W5R1 <em id="W5R1">0</em></span>　<span data-kind="WalletTg"><svg class="wallet-icon" aria-hidden="true"><use href="#logo-WalletTg"/></svg>WalletTg <em id="WalletTg">0</em></span><span id="otherStats"><span id="otherName"></span> <em id="other">0</em></span></b></div>
-<div id="progress" hidden><p id="summary"></p>
-<div data-kind="W5R1"><label><svg class="wallet-icon" aria-hidden="true"><use href="#logo-W5R1"/></svg>W5R1 <span id="wCount"></span></label><progress id="wBar"></progress></div>
-<div data-kind="WalletTg"><label><svg class="wallet-icon" aria-hidden="true"><use href="#logo-WalletTg"/></svg>WalletTg <span id="tgCount"></span></label><progress id="tgBar"></progress></div>
-<div id="otherProgress"><label><b id="otherLabel"></b> <span id="otherCount"></span></label><progress id="otherBar"></progress></div></div>
+<div class="row"><span data-uk="Збігів за запуск">Matches this run</span><b id="runCount">0</b></div>
+<div id="progress"></div>
 </section></div>
 <details class="guide"><summary data-uk="Як активувати гаманець?">How do I activate a wallet?</summary>
 <p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції.">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet.</span></p>
@@ -90,7 +93,7 @@
 </details>
 <section class="results"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
 <p data-uk="Результати зберігаються у вкладці до її закриття або оновлення. Адреси зі стрілкою відкриваються в оглядачі. Оглядач отримає публічну адресу. До активації історія може бути порожньою.">Matches stay in this tab until you reload or close it. Addresses marked ↗ open in a public explorer and share the address with it. Transaction history may be empty before activation.</p>
-<div id="list"></div>
+<div id="resultTabs"></div><div id="list"></div>
 <div class="row" id="pages" hidden><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
 </section>
 </main></html>

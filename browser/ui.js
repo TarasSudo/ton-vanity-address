@@ -1,3 +1,4 @@
+import {logo} from './logos.js';
 import {networks,pathFor} from './networks.js';
 import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
@@ -5,52 +6,46 @@ import dictionary from '../english.txt';
 const $ = id => document.getElementById(id);
 const controls = [$('gpu'),$('wallet'),$('suffix'),$('mode'),$('threads')];
 controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
-controls.push($('chain'));
-let chain='TON';
-const modes={};
-const inputs={};
+const evm=Object.keys(networks).filter(name=>networks[name].format==='evm');
+const groups=Object.keys(networks).filter(name=>!evm.includes(name)||name==='Ethereum');
+const display=name=>name==='Ethereum'?'EVM':name;
+const groupOf=kind=>networks[kind]?kind:'TON';
+const checks=[];
+for(const name of groups){
+  const label=document.createElement('label');
+  const box=document.createElement('input');
+  box.type='checkbox';
+  box.value=name;
+  box.checked=name==='TON';
+  box.onchange=configure;
+  checks.push(box);
+  label.append(logo(name),display(name),box);
+  $('chain').append(label);
+}
+controls.push(...checks,$('source'),$('file'));
+for(const name of evm){
+  const item=document.createElement('span');
+  item.append(logo(name),name);
+  $('members').append(item);
+}
 const base58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const base32='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 const alphabets={ton:'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-',evm:'0123456789abcdefABCDEF',sol:base58,base58,taproot:base32,cash:base32};
-const format=()=>networks[chain].format;
-function optionsFor(c){
-  return [...alphabets[format()]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
+function optionsFor(c,format){
+  return [...alphabets[format]].filter(x=>$('mode').value==='any'?x.toLowerCase()===c.toLowerCase():x===c);
 }
-const hintKey=()=>format()==='evm'?'Ethereum':['cash','taproot'].includes(format())?'base32':'Solana';
-function chainHint(){
-  $('chainHint').hidden=chain==='TON';
-  $('hint').hidden=chain!=='TON';
-  $('path').hidden=chain==='TON';
-  if(chain!=='TON'){
-    $('chainHint').textContent=tr(hintKey());
-    $('path').textContent=(format()==='evm'?'EVM':networks[chain].prefix||chain)+' · '+pathFor(chain);
-  }
-}
-for(const [name,config] of Object.entries(networks)){
-  const prefix=config.prefix??'0x';
-  $('chain').add(new Option(name+(prefix?'   ·   '+prefix+'…':''),name));
-  inputs[name]=config.sample||(config.format==='evm'?'cafe':'777');
-}
-$('chain').onchange=()=>{
-  inputs[chain]=$('suffix').value;
-  modes[chain]=$('mode').value;
-  chain=$('chain').value;
-  $('suffix').value=inputs[chain];
-  $('suffix').placeholder=chain==='TON'?'_OK, BOT':'777, 333';
-  $('preview').textContent=(networks[chain].prefix??'0x')+'…';
-  $('walletOptions').hidden=chain!=='TON';
-  useDictionary=false;
-  const lowerOnly=['taproot','cash'].includes(format());
-  $('mode').disabled=lowerOnly;
-  $('mode').value=lowerOnly?'lower':modes[chain]||'exact';
-  chainHint();
-  configure();
-};
 const words=dictionary.trim().split(/\s+/);
-let kinds, wordCount, engine='', statusKey='', errorKey='';
+let kinds=[], engine='', statusKey='', errorKey='';
 let language='en';
 let gpuStatus='';
 const copy={
+  all:['All','Усі'],
+  choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
+  file:['Choose a TXT file.','Виберіть файл TXT.'],
+  badFile:['Use a UTF-8 TXT file with 1–9 character endings (A–Z, 0–9, _ or -), up to 10,000 entries.','Потрібен TXT у UTF-8, до 10 000 закінчень по 1–9 символів (A–Z, 0–9, _ або -).'],
+  empty:['No compatible endings. Try 777 or change the filters.','Немає сумісних закінчень. Спробуйте 777 або змініть фільтри.'],
+  skipped:['No compatible targets for ','Немає сумісних цілей для '],
+  partial:['Only compatible endings are checked in each network.','Для кожної мережі перевіряються тільки сумісні закінчення.'],
   base32:['Lowercase only · qpzry9x8gf2tvdw0s3jn54khce6mua7l','Лише малі · qpzry9x8gf2tvdw0s3jn54khce6mua7l'],
   Ethereum:['1–9 hex characters (0–9, a–f, A–F). Case follows EIP-55.','1–9 символів (0–9, a–f, A–F). Регістр за EIP-55.'],
   Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
@@ -90,7 +85,9 @@ function updateProbability(){
   const mode=$('mode').value;
   probability=0;
   for(const kind of kinds){
-    const pending=new Set(targets.filter(x=>!done[kind].has(x)));
+    const chain=groupOf(kind);
+    const format=networks[chain].format;
+    const pending=new Set(targets[kind].filter(x=>!done[kind].has(x)));
     let chance=0;
     for(const ending of pending){
       // A shorter suffix can already cover every match of this word.
@@ -101,8 +98,8 @@ function updateProbability(){
       if(covered) continue;
       const letters=mode==='any'?(ending.match(/[a-z]/gi)||[]).length:0;
       if(chain==='TON') chance+=2**letters/64**ending.length;
-      else if(format()==='evm') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
-      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c).length/alphabets[format()].length,1);
+      else if(format==='evm') chance+=1/16**ending.length/(mode==='any'?1:2**ending.replace(/[0-9]/g,'').length);
+      else chance+=[...ending].reduce((n,c)=>n*optionsFor(c,format).length/alphabets[format].length,1);
     }
     // Accumulate the union directly to retain precision at nine characters.
     probability+=(1-probability)*chance;
@@ -127,79 +124,112 @@ function translate(){
   for(const el of labels) el.textContent=el.dataset[language];
   for(const opt of $('minimum').options){
     const n=opt.value;
-    opt.textContent=language==='uk'?(n==='3'?'Усі слова · від 3 літер':'Від '+n+' літер'):
-      (n==='3'?'All words · 3+ letters':n+'+ letters');
+    opt.textContent=language==='uk'?('Від '+n+' літер'):
+      (n+'+ letters');
   }
   for(const card of $('list').children) translateCard(card);
-  chainHint();
+  renderTabs();
   showStatus();
   $('count').textContent=fmt(results.length);
   $('total').textContent=fmt(attempts||0);
   $('rate').textContent=fmt(workers.length?historyRates.at(-1)||0:0);
   estimate();
-  if(trackTargets) progress();
+  progress();
 }
-let useDictionary=false, trackTargets=false, targets=[], done={};
-for(let n=3;n<=8;n++) $('minimum').add(new Option('',n));
+let useDictionary=false, trackTargets=false, targets={}, done={}, counts={};
+let custom=[], fileError='', excluded=[], partial=false, activeTab='all';
+for(let n=1;n<=9;n++) $('minimum').add(new Option('',n));
+$('minimum').value='3';
+$('source').onchange=()=>{
+  $('upload').hidden=$('source').value!=='custom';
+  $('minimum').value=$('upload').hidden?'3':'1';
+  configure();
+};
+$('file').onchange=async()=>{
+  const file=$('file').files[0];
+  custom=[];
+  fileError='';
+  configure();
+  if(!file) return;
+  try {
+    if(file.size>1024*1024) throw Error();
+    const entries=(await file.text()).split(/[\s,;]+/).filter(Boolean);
+    if(file!==$('file').files[0]) return;
+    if(!entries.length || entries.length>10000 || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x))) throw Error();
+    custom=[...new Set(entries)];
+  } catch {fileError='badFile'}
+  if(!workers.length) configure();
+};
 function progress(){
-  const total=fmt(targets.length*kinds.length);
-  $('summary').textContent=language==='uk'?'Слів у вибірці — '+fmt(wordCount)+'. Усього цілей — '+total+'.':
-    fmt(wordCount)+' words · '+total+' targets';
-  if(!useDictionary) $('summary').textContent=language==='uk'?'По одному збігу на кожну ціль · '+total:'One match per target · '+total;
-  for(const [kind,id] of [['W5R1','w'],['WalletTg','tg'],[chain,'other']]){
-    if(!done[kind]) continue;
-    const count=done[kind].size;
-    $(id+'Count').textContent=fmt(count)+' / '+fmt(targets.length)+' · '+(100*count/targets.length).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
-    $(id+'Bar').max=targets.length;
-    $(id+'Bar').value=count;
+  $('progress').replaceChildren();
+  $('chainHint').textContent=excluded.length?tr('skipped')+excluded.map(display).join(', '):partial?tr('partial'):'';
+  for(const kind of kinds){
+    const row=document.createElement('div');
+    row.className='tally';
+    const name=document.createElement('span');
+    name.append(logo(groupOf(kind)),display(kind));
+    const value=document.createElement('b');
+    value.textContent=fmt(counts[kind]);
+    row.append(name,value);
+    if(trackTargets){
+      const size=targets[kind].length;
+      const count=done[kind].size;
+      value.textContent=fmt(count)+' / '+fmt(size)+' · '+(count/size).toLocaleString(language,{style:'percent',maximumFractionDigits:2});
+      const bar=document.createElement('progress');
+      bar.max=size;
+      bar.value=count;
+      row.append(bar);
+    }
+    $('progress').append(row);
   }
 }
 function configure(){
+  $('runCount').textContent='0';
+  const selected=checks.filter(box=>box.checked).map(box=>box.value);
   const wallet=$('wallet').value;
-  kinds=chain!=='TON'?[chain]:wallet==='both'?['W5R1','WalletTg']:[wallet];
-  for(const item of document.querySelectorAll('[data-kind]')) item.hidden=!kinds.includes(item.dataset.kind);
-  $('otherStats').hidden=$('otherProgress').hidden=chain==='TON';
-  $('otherName').textContent=$('otherLabel').textContent=chain;
-  for(const id of ['W5R1','WalletTg','other']) $(id).textContent='0';
-  $('tabs').hidden=chain!=='TON'||$('suffix').value.trim()!=='taras';
+  $('walletOptions').hidden=!selected.includes('TON');
+  $('tabs').hidden=$('suffix').value.trim()!=='taras';
   $('filters').hidden=!useDictionary;
   $('manual').hidden=useDictionary;
   $('single').setAttribute('aria-pressed',String(!useDictionary));
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
-  done=Object.fromEntries(kinds.map(k=>[k,new Set()]));
-  const entries=$('suffix').value.split(/[\s,;]+/).filter(Boolean);
+  $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…':'…';
+  const own=useDictionary && $('source').value==='custom';
+  const entries=useDictionary?(own?custom:words):$('suffix').value.split(/[\s,;]+/).filter(Boolean);
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
-  errorKey=useDictionary?'':entries.length>10?'limit':invalid?'invalid':'';
-  $('error').textContent=errorKey?tr(errorKey):'';
-  trackTargets=useDictionary || (!errorKey && entries.length>1);
-  $('progress').hidden=!trackTargets;
-  if(errorKey) return;
+  errorKey=!selected.length?'choose':own&&!entries.length?fileError||'file':
+    !useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
+  trackTargets=useDictionary || entries.length>1;
+  kinds=[];targets={};done={};counts={};excluded=[];partial=false;
   const mode=$('mode').value;
   const prefixes=!useDictionary?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
-  const filtered=useDictionary?words.filter(word=>word.length>=Number($('minimum').value)):entries;
+  const filtered=useDictionary?entries.filter(x=>x.replace(/^[_-]/,'').length>=Number($('minimum').value)):entries;
   const unique=new Set();
-  for(const word of filtered){
+  if(!errorKey) for(const word of filtered){
     for(const prefix of prefixes){
-      const target=prefix+word;
+      const target=prefix?prefix+word.replace(/^[_-]/,''):word;
       if(mode==='exact') unique.add(target);
       if(mode==='lower'||mode==='any'||mode==='uniform') unique.add(target.toLowerCase());
       if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
     }
   }
-  if(chain!=='TON'){
-    const allowed=x=>[...x].every(c=>optionsFor(c).length);
-    if(entries.some(x=>!allowed(mode==='lower'?x.toLowerCase():mode==='upper'?x.toUpperCase():x)
-      && !(mode==='uniform'&&(allowed(x.toLowerCase())||allowed(x.toUpperCase()))))){
-      errorKey=hintKey();
-      $('error').textContent=tr(errorKey);
-      $('progress').hidden=true;
-      return;
+  if(!errorKey) for(const name of selected){
+    const format=networks[name].format;
+    const alphabet=new Set([ ...alphabets[format] ].map(c=>mode==='any'?c.toLowerCase():c));
+    const valid=[...unique].filter(x=>[...x].every(c=>alphabet.has(c)));
+    if(!valid.length){excluded.push(name);continue}
+    if(valid.length!==unique.size) partial=true;
+    const variants=name!=='TON'?[name]:wallet==='both'?['W5R1','WalletTg']:[wallet];
+    for(const kind of variants){
+      kinds.push(kind);
+      targets[kind]=valid;
+      counts[kind]=0;
+      done[kind]=new Set();
     }
-    for(const x of unique) if(!allowed(x)) unique.delete(x);
   }
-  targets=[...unique];
-  wordCount=filtered.length;
-  if(trackTargets) progress();
+  if(!errorKey&&!kinds.length) errorKey='empty';
+  $('error').textContent=errorKey?tr(errorKey):'';
+  progress();
 }
 $('suffix').oninput=configure;
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
@@ -248,14 +278,34 @@ function translateCard(card){
   copyButton.textContent=tr(copyButton.dataset.state);
   if(card.querySelector('a').hasAttribute('href')) card.querySelector('a').title=tr('open');
 }
+function renderTabs(){
+  const totals=new Map([['all',results.length]]);
+  for(const hit of results){
+    const name=groupOf(hit.wallet);
+    totals.set(name,(totals.get(name)||0)+1);
+  }
+  $('resultTabs').replaceChildren();
+  for(const name of ['all',...groups]){
+    if(!totals.has(name)) continue;
+    const count=totals.get(name);
+    const button=document.createElement('button');
+    button.setAttribute('aria-pressed',String(name===activeTab));
+    if(name!=='all') button.append(logo(name));
+    button.append((name==='all'?tr('all'):display(name))+' · '+fmt(count));
+    button.onclick=()=>{activeTab=name;page=0;render()};
+    $('resultTabs').append(button);
+  }
+}
 function render() {
+  renderTabs();
+  const visible=results.map((hit,i)=>i).filter(i=>activeTab==='all'||groupOf(results[i].wallet)===activeTab);
   pending=false;
   $('count').textContent=fmt(results.length);
   $('save').disabled=!results.length;
   $('list').replaceChildren();
-  const end=results.length-page*10;
+  const end=visible.length-page*10;
   for(let index=end-1;index>=Math.max(0,end-10);index--){
-    const hit=results[index];
+    const hit=results[visible[index]];
     const card=document.createElement('article');
     card.innerHTML=`<div class="match-head">
       <b></b><span><svg class="wallet-icon" aria-hidden="true"><use/></svg></span>
@@ -264,13 +314,13 @@ function render() {
     </div>
     <a target="_blank" rel="noopener noreferrer"><span></span><strong></strong></a>
     <div class="phrase" hidden></div>`;
-    card.querySelector('b').textContent='#'+String(index+1).padStart(3,'0');
+    card.querySelector('b').textContent='#'+String(visible[index]+1).padStart(3,'0');
     card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
     if(networks[hit.wallet]){
-      card.querySelector('.wallet-icon').remove();
+      card.querySelector('.wallet-icon').replaceWith(logo(hit.wallet));
       card.querySelector('.match-head span').dataset.network=hit.wallet;
     }
-    card.querySelector('.match-head span').append(hit.wallet);
+    card.querySelector('.match-head span').append(display(hit.wallet));
     const link=card.querySelector('a');
     const explorer=(networks[hit.wallet]||networks.TON).explorer;
     if(explorer) link.href=explorer+hit.address;
@@ -310,8 +360,8 @@ function render() {
     translateCard(card);
     $('list').append(card);
   }
-  $('pages').hidden=results.length<=10;
-  $('page').textContent=(page+1)+' / '+Math.ceil(results.length/10);
+  $('pages').hidden=visible.length<=10;
+  $('page').textContent=(page+1)+' / '+Math.ceil(visible.length/10);
   $('prev').disabled=!page;
   $('next').disabled=end<=10;
 }
@@ -337,6 +387,7 @@ function update() {
   if(historyRates.length>60) historyRates.shift();
   plot();
   estimate();
+  if(pending && page) renderTabs();
   if(pending && !page && !$('list').querySelector('[aria-expanded="true"],button:disabled')) render();
 }
 function stop(error='') {
@@ -344,7 +395,7 @@ function stop(error='') {
   clearInterval(timer);
   estimate();
   for(const c of controls) c.disabled=false;
-  $('mode').disabled=['taproot','cash'].includes(format());
+
   gpuStatus='';
   statusKey=error?'error':'stopped';
   errorKey=error;
@@ -370,8 +421,9 @@ $('toggle').onclick=()=>{
   showStatus();
   $('toggle').className='stop';
 
-  for(const id of ['W5R1','WalletTg','other','rate','total']) $(id).textContent='0';
+  for(const id of ['runCount','rate','total']) $(id).textContent='0';
   $('clock').textContent='00:00:00';
+  activeTab='all';
   runMatches=0;
   attempts=previous=page=historyRates.length=0;
   start=last=performance.now();
@@ -412,18 +464,18 @@ $('toggle').onclick=()=>{
           }
           results.push(hit);
           runMatches++;
-          const counter=$(chain==='TON'?hit.wallet:'other');
-          counter.textContent=Number(counter.textContent)+1;
+          counts[hit.wallet]++;
+          $('runCount').textContent=fmt(runMatches);
           $('count').textContent=fmt(results.length);
           $('save').disabled=false;
           pending=true;
           if(runMatches===matchLimit) break;
         }
-        if(trackTargets && data.hits.length){
-          updateProbability();
+        if(data.hits.length){
+          if(trackTargets) updateProbability();
           progress();
         }
-        const complete=trackTargets && kinds.every(kind=>done[kind].size===targets.length);
+        const complete=trackTargets && kinds.every(kind=>done[kind].size===targets[kind].length);
         if(runMatches===matchLimit || complete){
           stop();
           statusKey=runMatches===matchLimit?'capped':'complete';
@@ -435,10 +487,11 @@ $('toggle').onclick=()=>{
   } catch {failed()}
 };
 const hints={
-  chain:['Choose one network per search. Networks marked 0x share the Ethereum address format.','Оберіть одну мережу. Мережі з позначкою 0x використовують формат Ethereum.'],
+  chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
   wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
+  source:['Use the built-in list or read your own TXT locally. Duplicate entries count once.', 'Вбудований словник або власний TXT з пристрою. Повтори рахуються один раз.'],
   minimum:['Counts letters only, excluding the prefix.', 'Рахує лише літери без префікса.'],
   prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
   threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],

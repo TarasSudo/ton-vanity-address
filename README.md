@@ -41,6 +41,10 @@ W5R1 uses a 12-word BIP39 phrase. WalletTg uses two 12-word sets and requires a 
 
 Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same EVM address for a given phrase and path. Network support and derivation paths differ between wallet apps. Confirm recovery before funding.
 
+Select one or more networks. Each generated phrase is checked across the selected formats. The EVM group uses one Ethereum derivation per phrase. Only compatible endings are checked. Match tabs filter the view and the export includes all matches. A custom TXT list stays in the tab.
+
 ## Assets
+
+Network marks are bundled locally from [Web3 Icons](https://web3icons.io/) via @web3icons/core 4.0.62 (MIT).
 
 The English list is the [BIP39 word list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). The inline marks use the [Telegram icon](https://telegram.org/img/website_icon.svg?4) and an adapted [TON icon](https://ton.org/assets/favicon.svg).
