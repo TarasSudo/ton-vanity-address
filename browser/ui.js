@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const radios=[...document.querySelectorAll('.seg input')];
 const choice=name=>radios.find(x=>x.name===name&&x.checked).value;
 const controls = [$('gpu'),$('suffix'),$('threads'),...radios];
-controls.push($('minimum'),$('prefix'),$('single'),$('dictionary'));
+controls.push($('minimum'),$('single'),$('dictionary'));
 const evm=Object.keys(networks).filter(name=>networks[name].format==='evm');
 const groups=Object.keys(networks).filter(name=>!evm.includes(name)||name==='Ethereum');
 const display=name=>name==='Ethereum'?'EVM':name;
@@ -85,7 +85,7 @@ const mixed=text=>{
 // The suggestions, allowed characters and case samples follow the selected networks.
 function showGuidance(names,entries){
   const known=names.length?names:['TON'];
-  const suggested=suggest(known);
+  const suggested=[...new Set(suggest(known).map(x=>choice('prefix')?x.replace(/^[_-]/,''):x))];
   $('suffix').placeholder=suggested.join(', ');
   $('hint').textContent=tr('allowed')+' '+ranges(known);
   $('caseOptions').hidden=lowerOnly(names);
@@ -350,7 +350,8 @@ function configure(){
   $('manual').hidden=useDictionary;
   $('single').setAttribute('aria-pressed',String(!useDictionary));
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
-  $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…':'…';
+  const symbol=choice('prefix');
+  $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…'+(selected[0]==='TON'&&symbol!=='both'?symbol:''):'…';
   const own=useDictionary && $('source').value==='custom';
   const entries=useDictionary?(own?custom:lists[$('source').value]):endings();
   showGuidance(selected,entries);
@@ -360,22 +361,26 @@ function configure(){
   trackTargets=useDictionary || entries.length>1;
   kinds=[];targets={};done={};counts={};notes=[];
   const mode=caseMode();
-  // Only TON addresses contain _ and -.
-  const prefixes=!useDictionary||!selected.includes('TON')?['']:$('prefix').value==='both'?['_','-']:[$('prefix').value];
   const filtered=useDictionary?entries.filter(x=>Math.max(1,x.replace(/^[_-]/,'').length)>=Number($('minimum').value)):entries;
-  const unique=new Set();
-  if(!errorKey) for(const word of filtered){
-    for(const prefix of prefixes){
-      const target=prefix?prefix+word.replace(/^[_-]/,''):word;
-      if(mode==='exact') unique.add(target);
-      if(mode==='lower'||mode==='any'||mode==='uniform') unique.add(target.toLowerCase());
-      if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
+  const variantsOf=prefixes=>{
+    const unique=new Set();
+    for(const word of filtered){
+      for(const prefix of prefixes){
+        const target=prefix?prefix+word.replace(/^[_-]/,''):word;
+        if(mode==='exact') unique.add(target);
+        if(mode==='lower'||mode==='any'||mode==='uniform') unique.add(target.toLowerCase());
+        if(mode==='upper'||mode==='uniform') unique.add(target.toUpperCase());
+      }
     }
-  }
+    return unique;
+  };
+  // Only TON addresses contain _ and -, so other networks search for the plain word.
+  const plain=errorKey?null:variantsOf(['']);
+  const symbols=symbol==='both'?['_','-']:[symbol];
   const fitted=new Map();
   if(!errorKey) for(const name of selected){
     const letters=alphabets[networks[name].format];
-    if(!fitted.has(letters)) fitted.set(letters,fit(unique,letters,mode));
+    if(!fitted.has(letters)) fitted.set(letters,fit(name==='TON'&&symbol?variantsOf(symbols):plain,letters,mode));
     const {valid,note}=fitted.get(letters);
     note.names.push(name);
     if(note.names.length===1 && (note.skipped.length||note.changed.length)) notes.push(note);
@@ -396,7 +401,7 @@ $('suffix').oninput=()=>{asked=false;configure()};
 $('fix').onclick=()=>{autoFix=!autoFix;configure()};
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
 $('single').onclick=()=>{useDictionary=false;configure()};
-for(const input of [$('prefix'),$('minimum'),...radios]) input.onchange=configure;
+for(const input of [$('minimum'),...radios]) input.onchange=configure;
 const maxThreads = Math.min(32,navigator.hardwareConcurrency || 4);
 $('threads').max = maxThreads;
 $('threads').value = Math.ceil(maxThreads/2);
@@ -681,7 +686,7 @@ const hints={
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
   source:['english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.', 'english.txt містить поширені слова. ENABLE — великий словник із рідкісними словами. Власний TXT читається на пристрої, повтори рахуються один раз.'],
   minimum:['Minimum length of an entry, excluding a leading _ or -.', 'Найменша довжина запису без початкового _ або -.'],
-  prefix:['Add _ or - directly before each dictionary word.', 'Додає _ або - перед словом зі словника.'],
+  prefix:['Puts _ or - before the word in TON addresses only. Other networks search for the word itself.', 'Ставить _ або - перед словом лише в адресах TON. Інші мережі шукають саме слово.'],
   threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
   gpu:['Speeds up search with your graphics card. Turn it off if the device heats up or the screen lags. If the GPU fails, search continues on the CPU.', 'Прискорює пошук відеокартою. Вимкніть, якщо пристрій гріється або екран гальмує. Якщо відеокарта не спрацює, пошук триватиме на процесорі.'],
   eta:['Based on your current speed. A match may come sooner or later.','Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.'],

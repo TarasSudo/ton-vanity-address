@@ -115,6 +115,7 @@ small:empty{display:none}
 #group{margin:-6px 0 18px}
 .seg{display:grid;gap:6px;margin-bottom:18px}
 .seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg.case{grid-template-columns:repeat(6,minmax(0,1fr))}
 .seg.case label{grid-column:span 2;padding:7px 5px 8px}
 .seg.case label:nth-child(-n+2){grid-column:span 3}

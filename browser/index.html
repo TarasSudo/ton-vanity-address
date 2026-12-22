@@ -30,9 +30,9 @@
 <div id="members"></div></details>
 <div id="walletOptions"><span class="label" id="walletLabel" data-hint="wallet" data-uk="Для якого гаманця?">Wallet type</span>
 <div class="seg three" role="radiogroup" aria-labelledby="walletLabel">
-<label><input type="radio" name="wallet" value="WalletTg" checked><span data-uk="Телеграм">Telegram</span></label>
+<label><input type="radio" name="wallet" value="WalletTg"><span data-uk="Телеграм">Telegram</span></label>
 <label><input type="radio" name="wallet" value="W5R1"><span data-uk="W5R1">W5R1</span></label>
-<label><input type="radio" name="wallet" value="both"><span data-uk="Обидва">Both</span></label>
+<label><input type="radio" name="wallet" value="both" checked><span data-uk="Обидва">Both</span></label>
 </div>
 </div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
@@ -45,9 +45,14 @@
 <small data-uk="Локальний TXT · по одному закінченню в рядку або через кому. 1–9 символів.">Local TXT · one ending per line or comma-separated. 1–9 characters.</small></div>
 <label for="minimum" data-uk="Мінімум літер">Minimum letters</label>
 <select id="minimum"></select>
-<div id="prefixOptions"><label for="prefix" data-uk="Символ перед словом">Prefix</label>
-<select id="prefix"><option value="" data-uk="Без символу">No prefix</option><option>_</option><option>-</option><option value="both" data-uk="Обидва варіанти · _ або -">Both · _ or -</option></select></div>
 </div>
+<div id="prefixOptions"><span class="label" id="prefixLabel" data-hint="prefix" data-uk="Символ перед словом">Symbol before the word</span>
+<div class="seg four" role="radiogroup" aria-labelledby="prefixLabel">
+<label><input type="radio" name="prefix" value="" checked><span data-uk="Без">None</span></label>
+<label><input type="radio" name="prefix" value="_"><span>_</span></label>
+<label><input type="radio" name="prefix" value="-"><span>-</span></label>
+<label><input type="radio" name="prefix" value="both"><span data-uk="_ або -">_ or -</span></label>
+</div></div>
 <div id="chainHint" role="status"></div><button id="fix" type="button" hidden></button>
 <div id="caseOptions"><span class="label" id="modeLabel" data-hint="mode" data-uk="Регістр">Letter case</span>
 <div class="seg case" role="radiogroup" aria-labelledby="modeLabel">
