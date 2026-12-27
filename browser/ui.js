@@ -185,6 +185,7 @@ const copy={
     'Видалити всі гаманці, збережені в цьому браузері (#)? Скасувати це неможливо. Без копії JSONL ви втратите їхні фрази. Збіги на сторінці залишаться до її оновлення.'],
   notesTab:['Matches stay in this tab until you reload or close it.','Результати зберігаються у вкладці до її закриття або оновлення.'],
   notesKept:['Matches are saved in this browser and return after a reload.','Результати зберігаються в цьому браузері й повертаються після оновлення сторінки.'],
+  findCount:['Matches found:','Знайдено збігів:'],
   chooseType:['Choose at least one wallet type.','Виберіть хоча б один тип гаманця.'],
   choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
   file:['Choose a TXT file.','Виберіть файл TXT.'],
@@ -321,6 +322,7 @@ function translate(){
   showGuidance(selection(),endings());
   for(const card of $('list').children) translateCard(card);
   renderTabs();
+  if($('find').value) render();
   renderActivation();
   showStore();
   showStatus();
@@ -635,7 +637,13 @@ function multisigDetails(hit){
 function render() {
   renderTabs();
   showWords();
-  const visible=results.map((hit,i)=>i).filter(i=>activeTab==='all'||groupOf(results[i].wallet)===activeTab);
+  // The ending without its leading _ or -, in either case.
+  const bare=text=>text.trim().replace(/^[_-]+/,'').toLowerCase();
+  const query=bare($('find').value);
+  const visible=results.map((hit,i)=>i).filter(i=>(activeTab==='all'||groupOf(results[i].wallet)===activeTab)&&bare(results[i].ending).includes(query));
+  page=Math.max(0,Math.min(page,Math.ceil(visible.length/10)-1));
+  $('findBox').hidden=!results.length;
+  $('findCount').textContent=query?tr('findCount')+' '+fmt(visible.length):'';
   pending=false;
   $('count').textContent=fmt(results.length);
   $('save').disabled=!results.length;
@@ -716,6 +724,7 @@ function render() {
   $('prev').disabled=!page;
   $('next').disabled=end<=10;
 }
+$('find').oninput=()=>{page=0;render()};
 $('prev').onclick=()=>{page--;render()};
 $('next').onclick=()=>{page++;render()};
 // Saving in the browser is off until the button is pressed. Wallets go to localStorage, which is

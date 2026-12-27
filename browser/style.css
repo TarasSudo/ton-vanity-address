@@ -197,3 +197,4 @@ small:empty{display:none}
 .results #forget{background:#3a2229;color:#ffac99}
 .results #keepNote{color:#ffcc8a}.results #keepNote.failed{color:#ffac99}
 .words{margin-bottom:18px}.words textarea{width:100%;min-height:160px;max-height:60vh;field-sizing:content;resize:vertical;font:16px/1.7 monospace}.words p{font-size:13px;margin:10px 0 0}
+#findBox{margin-top:15px}#findBox label{font-size:14px}#findBox small{margin:6px 0 0}
