@@ -2797,8 +2797,8 @@
     copyLink: ["Copy deploy link", "Копіювати посилання"],
     showState: ["Show signers and deployment", "Показати підписантів і розгортання"],
     hideState: ["Hide signers and deployment", "Сховати підписантів і розгортання"],
-    keep: ["Keep in this browser", "Зберігати в браузері"],
-    keepOn: ["✓ Kept in this browser", "✓ Зберігається в браузері"],
+    keep: ["Keep in this browser (cookie)", "Зберігати в браузері (cookie)"],
+    keepOn: ["✓ Kept in this browser (cookie)", "✓ Зберігається в браузері (cookie)"],
     keepNote: [
       "Recovery phrases are stored as plain text, so do not use this on a shared computer. Browser data can be cleared: keep a JSONL copy too. Saved wallets:",
       "Фрази зберігаються відкритим текстом, тому не вмикайте це на спільному комп’ютері. Дані браузера можуть бути стерті: майте й копію JSONL. Збережено гаманців:"
