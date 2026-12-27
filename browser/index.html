@@ -20,8 +20,11 @@
 <header><strong><i>▽</i> <span data-uk="Гарні адреси">Vanity Wallet</span></strong><a class="github" href="https://github.com/TarasSudo/ton-vanity-address" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&lt;/&gt;</span> GitHub</a><select id="language" aria-label="Language / Мова"><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></header>
 <main>
 <h1 data-uk="Підбір закінчення адреси">Find a custom wallet address</h1>
-<div class="tabs views" role="tablist"><button id="searchTab" role="tab" aria-selected="true" data-uk="Пошук">Search</button><button id="activatorTab" role="tab" aria-selected="false" data-uk="Активатор">Activator</button></div>
+<div class="tabs views" role="tablist"><button id="searchTab" role="tab" aria-selected="true" data-uk="Пошук">Search</button><button id="activatorTab" role="tab" aria-selected="false" data-uk="Активатор">Activator</button><button id="wordsTab" role="tab" aria-selected="false" data-uk="Слова">Words</button></div>
 <p data-view="search" data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
+<section class="words" data-view="words" hidden><h2><span data-uk="Знайдені слова">Found words</span> · <span id="wordCount">0</span></h2>
+<textarea id="wordList" class="input" readonly rows="6" aria-label="Found words / Знайдені слова"></textarea>
+<p data-uk="Кожне слово з поточних і збережених збігів, один раз, без урахування регістру.">Every word from the current and saved matches, listed once, ignoring case.</p></section>
 <div class="grid" data-view="search">
 <section>
 <span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейн">Blockchain</span>
