@@ -130,6 +130,8 @@ small:empty{display:none}
 .seg.case label{grid-column:span 2;padding:7px 5px 8px}
 .seg.case label:nth-child(-n+2){grid-column:span 3}
 .seg label{padding:10px 5px;border-radius:11px;font-size:14px;text-align:center;min-width:0}
+.seg.boxes label{display:flex;align-items:center;justify-content:center;gap:7px}
+.seg.boxes input{position:static;flex:none;width:17px;height:17px;opacity:1;accent-color:#5deacb}
 .seg b{display:block;font:600 15px/1.5 monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seg b+span{display:block;font-size:12px;line-height:1.25;font-weight:400}
 .input textarea{field-sizing:content;max-height:170px;padding:0;resize:none}
@@ -190,3 +192,4 @@ small:empty{display:none}
 .results .activate{margin-top:10px;padding:8px 14px}
 .meaning{font:14px/1.6 system-ui,sans-serif;color:#a0b1c7;margin-left:8px;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meaning:empty{display:none}
+@media(max-width:420px){.seg.boxes{grid-template-columns:repeat(3,auto)}.seg.boxes label{font-size:13px;gap:5px;padding:10px 6px}.seg.boxes input{width:15px;height:15px}}

@@ -11,6 +11,8 @@ import large from '../english-large.txt';
 import ukrainian from '../ukrainian.txt';
 const $ = id => document.getElementById(id);
 const radios=[...document.querySelectorAll('.seg input')];
+const walletBoxes=radios.filter(x=>x.name==='wallet');
+const walletTypes=()=>walletBoxes.filter(x=>x.checked).map(x=>x.value);
 const choice=name=>radios.find(x=>x.name===name&&x.checked).value;
 const controls = [$('gpu'),$('suffix'),$('threads'),...radios];
 controls.push($('minimum'),$('single'),$('dictionary'),$('signers'),$('threshold'));
@@ -60,7 +62,7 @@ const examples={TON:['_OK','BOT','-TON'],Bitcoin:['sats','777','ace'],Ethereum:[
   TRON:['TRX','USDT','888'],Zcash:['ZEC','zk','777'],Dogecoin:['Doge','wow','777'],Litecoin:['ltc','777','ace'],'Bitcoin Cash':['cash','777','ace']};
 const commonExamples=['777','ace','cafe'];
 const selection=()=>checks.filter(box=>box.checked).map(box=>box.value);
-const multisigChosen=()=>selection().includes('TON')&&choice('wallet')==='multisig';
+const multisigChosen=()=>selection().includes('TON')&&walletTypes().includes('multisig');
 const signerList=()=>$('signers').value.split(/[\s,;]+/).filter(Boolean);
 // The reason the multisig cannot be searched yet, or ''.
 let badSigner='';
@@ -174,6 +176,7 @@ const copy={
   copyLink:['Copy deploy link','Копіювати посилання'],
   showState:['Show signers and deployment','Показати підписантів і розгортання'],
   hideState:['Hide signers and deployment','Сховати підписантів і розгортання'],
+  chooseType:['Choose at least one wallet type.','Виберіть хоча б один тип гаманця.'],
   choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
   file:['Choose a TXT file.','Виберіть файл TXT.'],
   badFile:['Use a UTF-8 TXT file with 1–9 character endings (A–Z, 0–9, _ or -), up to 10,000 entries.','Потрібен TXT у UTF-8, до 10 000 закінчень по 1–9 символів (A–Z, 0–9, _ або -).'],
@@ -418,7 +421,7 @@ function configure(){
     return i?[' ',item]:[item];
   }));
   if(!selected.length) $('chainNames').textContent=tr('pickChain');
-  const wallet=choice('wallet');
+  const wallet=walletTypes();
   $('group').hidden=!selected.includes('Ethereum');
   $('walletOptions').hidden=!selected.includes('TON');
   const multisig=multisigChosen();
@@ -436,7 +439,7 @@ function configure(){
   const entries=useDictionary?(own?custom:lists[$('source').value]):endings();
   showGuidance(selected,entries);
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
-  errorKey=!selected.length?'choose':own&&!entries.length?fileError||'file':
+  errorKey=!selected.length?'choose':selected.includes('TON')&&!wallet.length?'chooseType':own&&!entries.length?fileError||'file':
     !useDictionary&&!entries.length?'blank':!useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
   if(!errorKey&&multisig) errorKey=multisigProblem();
   trackTargets=useDictionary || entries.length>1;
@@ -466,7 +469,7 @@ function configure(){
     note.names.push(name);
     if(note.names.length===1 && (note.skipped.length||note.changed.length)) notes.push(note);
     if(!valid.length) continue;
-    const variants=name!=='TON'?[name]:multisig?['Multisig']:wallet==='both'?['W5R1','WalletTg']:[wallet];
+    const variants=name!=='TON'?[name]:multisig?['Multisig']:wallet;
     for(const kind of variants){
       kinds.push(kind);
       targets[kind]=valid;
@@ -483,6 +486,11 @@ $('fix').onclick=()=>{autoFix=!autoFix;configure()};
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
 $('single').onclick=()=>{useDictionary=false;configure()};
 for(const input of [$('minimum'),...radios]) input.onchange=configure;
+// A multisig is searched by its own method, without phrases, so it cannot run together with the other types.
+for(const box of walletBoxes) box.onchange=()=>{
+  if(box.checked) for(const other of walletBoxes) if((other.value==='multisig')!==(box.value==='multisig')) other.checked=false;
+  configure();
+};
 const maxThreads = Math.min(32,navigator.hardwareConcurrency || 4);
 $('threads').max = maxThreads;
 $('threads').value = Math.ceil(maxThreads/2);
@@ -938,7 +946,7 @@ $('copyActivation').onclick=async()=>{
 };
 const hints={
   chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
-  wallet:['Telegram uses WalletTg with 12 + 12 words, activated in the Activator tab. W5R1 uses 12 words. Both checks both formats for each phrase. Multisig is a shared wallet: several people approve each transfer.', 'Telegram використовує WalletTg з 12 + 12 словами, його активує вкладка «Активатор». W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей.'],
+  wallet:['Telegram uses WalletTg with 12 + 12 words, activated in the Activator tab. W5R1 uses 12 words. Select both to check each phrase in both formats. Multisig is a shared wallet: several people approve each transfer. It is searched separately from the other types.', 'Telegram використовує WalletTg з 12 + 12 словами, його активує вкладка «Активатор». W5R1 використовує 12 слів. Виберіть обидва, щоб перевіряти кожну фразу у двох форматах. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей. Його шукають окремо від інших типів.'],
   form:['Two spellings of one account with different endings. Explorers and multisig.ton.org show contracts as EQ.','Два записи одного рахунку з різними закінченнями. Оглядачі та multisig.ton.org показують контракти як EQ.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль. Розділяйте їх комами, пробілами або новими рядками.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
