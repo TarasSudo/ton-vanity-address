@@ -33,7 +33,7 @@ The [WebGPU worker](browser/gpu.js) runs alongside CPU workers by default where 
 
 Ethereum uses the BIP39 path m/44'/60'/0'/0/0 and EIP-55 formatting. Solana uses m/44'/501'/0'/0' and Base58. Both export the path with each match.
 
-W5R1 uses a 12-word BIP39 phrase. WalletTg uses two 12-word sets and requires a separate compatible deployment and rotation tool. Verify recovery and the address before use.
+W5R1 uses a 12-word BIP39 phrase. WalletTg uses two 12-word sets, and the Activator tab deploys it and rotates its key. Verify recovery and the address before use.
 
 ## Additional address formats
 
@@ -53,6 +53,14 @@ Choose **Multisig** as the wallet type, enter the signer addresses and the numbe
 - A multisig has no phrase of its own. The match contains public data only: signers, threshold, first Order ID, StateInit and a `ton://transfer` deployment link that sends 0.1 TON. Keep the export until the contract is deployed, because the address cannot be deployed without its StateInit.
 - EQ and UQ are two spellings of the same account with different endings. Explorers and multisig.ton.org show contracts as EQ.
 - After deployment, compare the signers and threshold at multisig.ton.org and make a small test transfer before funding the address.
+
+## Activator
+
+The **Activator** tab takes a TON match from the search or a saved JSONL. [activate.js](browser/activate.js) rebuilds the contract state from the phrase or the signers and stops if it does not produce the same address. It then builds a `ton://transfer` link with the StateInit, which any other wallet that holds TON can send. The tab makes no network requests, and phrases are not part of the link.
+
+- **W5R1** is deployed with an empty message. The first outgoing transfer would deploy it as well.
+- **WalletTg** is deployed and its key is rotated from the first 12 words to the second 12 in the same transfer. The [signed request](https://docs.ton.org/contracts/standard/wallets/telegram/messages) expires after 24 hours and works once.
+- **Multisig** is deployed with an empty message.
 
 ## Assets
 

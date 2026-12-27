@@ -17,4 +17,6 @@
 !/browser/networks.js
 !/browser/fit.js
 !/browser/multisig.js
+!/browser/ton.js
+!/browser/activate.js
 !/browser/logos.js

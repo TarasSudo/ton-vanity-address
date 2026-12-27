@@ -1,8 +1,8 @@
 // Official TON multisig v2: https://github.com/ton-blockchain/multisig-contract-v2
 // The address is the hash of the contract code and its first data cell. The search changes only
 // next_order_seqno, the number of the first order, so signers and threshold stay as entered.
-import {sha256} from '@noble/hashes/sha2';
-import {bytesToHex,hexToBytes} from '@noble/hashes/utils';
+import {bytesToHex} from '@noble/hashes/utils';
+import {cell,crc16,fromBase64,parseBoc,stateInit,transferLink,uint} from './ton.js';
 // Compiled code, representation hash d3d14da9a627f0ec3533341829762af92b9540b21bf03665fac09c2b46eabbac.
 const codeBoc='te6ccgECEgEABJUAART/APSkE/S88sgLAQIBYgILAsrQM9DTAwFxsJJfA+D6QDAi10nAAJJfA+AC0x8BIMAAkl8E4AHTPwHtRNDT/wEB0wcBAdTTBwEB9ATSAAEB0SiCEPcYUQ+64w8FREPIUAYBy/9QBAHLBxLMAQHLB/QAAQHKAMntVAMHAZ44BtP/ASizjhIghP+6kjAkllMFuvLj8OIFpAXeAdIAAQHTBwEB0y8BAdTRI5EmkSriUjB49A5vofLj7x7HBfLj7yD4I77y4G8g+COhVG1wBAHU+AcDgwz5QTADgwj5QTD4B1AGoYEn+AGgcPg2gRIGcPg2oIEr7HD4NqCBHZhw+DagIqYGIqCBBTkmoCegcPg4I6SBApgnoHD4OKADpgZYoIEG4FAFoFAFoEMDcPg3WaABoBy+8uBk+ChQAwUCuAFwAshYzxYBAcv/yYgiyMsB9AD0AMsAyXAh+QB0yMsCEsoHy//J0MiCEJxz+6JYCgLLH8s/JgHLB1JQzFALAcsvG8wqAcoACpUZAcsHCJEw4hAkcECJgBiAUNs8EQYAko5FyFgBywVQBc8WUAP6AlRxIyPtRO1F7UefW8hQA88XyRN3UAPLa8zM7WftZe1kdH/tEZh2ActrzAHPF+1B7fEB8v/JAfsA2wYCmjY4JoIQdQl/XbqOugaCEKMsWb+6jqn4KBjHBfLgZQPU0RA0EDZGUPgAf46NIXj0fG+lIJEy4w0Bs+ZbEDVQNJI0NuJQVBPjDUAVUDMECQgC4jYE0/8BAdMvAQHTBwEB0/8BAdTR+ChQBQFwAshYzxYBAcv/yYgiyMsB9AD0AMsAyXAB+QB0yMsCEsoHy//J0BvHBfLgZSb5ABq6UZO+GbDy4GYH+CO+8uBvRBRQVvgAf46NIXj0fG+lIJEy4w0Bs+ZbEQkB+gLXTNDTHwEgghDxOB5buo5qghAdDPvTuo5ebETTBwEB1CF/cI4XURJ49HxvpTIhmVMCuvLgZwKkAt4BsxLmbCEgwgDy4G4jwgDy4G1TMLvy4G0B9AQhf3COF1ESePR8b6UyIZlTArry4GcCpALeAbMS5mwhMNFVI5Ew4uMNCgAQMNMH1AL7ANECASAMDgFDv3T/aiaGn/gIDpg4CA6mmDgID6AmkAAIDoiBqvgoD8EdDA0AwvgHA4MM+UEwA4MI+UEw+AdQBqGBJ/gBoHD4NoESBnD4NqCBK+xw+DaggR2YcPg2oCKmBiKggQU5JqAnoHD4OCOkgQKYJ6Bw+DigA6YGWKCBBuBQBaBQBaBDA3D4N1mgAaACAWYPEADxsMr7UTQ0/8BAdMHAQHU0wcBAfQE0gABAdEjf3COF1ESePR8b6UyIZlTArry4GcCpALeAbMS5mwhUjC68uBsIX9wjhdREnj0fG+lMiGZUwK68uBnAqQC3gGzEuZsITAiwgDy4G4kwgDy4G1SQ7vy4G0BkjN/kQPiA4AFZsMn+CgBAXACyFjPFgEBy//JiCLIywH0APQAywDJcAH5AHTIywISygfL/8nQgEQhCAmMFqAYchWwszwXcsN9YFccUdYcFZ8q18EnjQLz1klHz';
 const codeHash='d3d14da9a627f0ec3533341829762af92b9540b21bf03665fac09c2b46eabbac';
@@ -10,101 +10,6 @@ export const maxSigners=32;
 // 0.1 TON pays for deployment and leaves the rest on the multisig for storage.
 const deployAmount='100000000';
 
-export function crc16(bytes,length=bytes.length){
-  let crc=0;
-  for(let i=0;i<length;i++) crc=(crc<<8)&65535^crcTable[crc>>8^bytes[i]];
-  return crc;
-}
-const crcTable=Uint16Array.from({length:256},(_,n)=>{
-  let crc=n<<8;
-  for(let i=0;i<8;i++) crc=((crc<<1)^(crc&32768?0x1021:0))&65535;
-  return crc;
-});
-const toBase64=bytes=>btoa(String.fromCharCode(...bytes));
-const fromBase64=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
-
-export function friendly(hash,bounceable,workchain=0){
-  const raw=new Uint8Array(36);
-  raw[0]=bounceable?0x11:0x51;
-  raw[1]=workchain;
-  raw.set(hash,2);
-  const crc=crc16(raw,34);
-  raw[34]=crc>>8;
-  raw[35]=crc;
-  return toBase64(raw).replaceAll('+','-').replaceAll('/','_');
-}
-// Returns the raw form "workchain:hex", or '' for anything that is not a mainnet address.
-export function parseAddress(text){
-  let workchain,hash;
-  if(/^(0|-1):[0-9a-f]{64}$/i.test(text)) [workchain,hash]=text.toLowerCase().split(':');
-  else {
-    if(!/^[\w+/-]{48}$/.test(text)) return '';
-    const raw=fromBase64(text.replaceAll('-','+').replaceAll('_','/'));
-    if(crc16(raw)!==0 || ![0x11,0x51].includes(raw[0]) || ![0,255].includes(raw[1])) return '';
-    workchain=raw[1]?'-1':'0';
-    hash=bytesToHex(raw.subarray(2,34));
-  }
-  return /^0+$/.test(hash)?'':workchain+':'+hash;
-}
-
-// The non-bounceable form that wallets show for their own address.
-export function formatAddress(address){
-  const [workchain,hash]=address.split(':');
-  return friendly(hexToBytes(hash),false,Number(workchain));
-}
-
-// Cells hold their bits as a string of 0 and 1. They are built only once per search and per match.
-const uint=(value,size)=>BigInt(value).toString(2).padStart(size,'0');
-const cell=(bits,refs=[])=>{
-  const padded=bits.length%8?(bits+'1').padEnd(Math.ceil(bits.length/8)*8,'0'):bits;
-  const data=Uint8Array.from(padded.match(/.{8}/g)||[],x=>parseInt(x,2));
-  return finish(new Uint8Array([refs.length,Math.floor(bits.length/8)+data.length]),data,refs);
-};
-function finish(head,data,refs){
-  const depth=refs.length?1+Math.max(...refs.map(x=>x.depth)):0;
-  const input=new Uint8Array(2+data.length+34*refs.length);
-  input.set(head);
-  input.set(data,2);
-  refs.forEach((ref,i)=>{
-    input[2+data.length+2*i]=ref.depth>>8;
-    input[3+data.length+2*i]=ref.depth;
-    input.set(ref.hash,2+data.length+2*refs.length+32*i);
-  });
-  return {head,data,refs,depth,input,hash:sha256(input)};
-}
-// Reads the single-root bag of ordinary cells above.
-function parseBoc(raw){
-  let at=4;
-  const number=size=>{let n=0;while(size--) n=n*256+raw[at++];return n};
-  const flags=number(1),refSize=flags&7,offsetSize=number(1),count=number(refSize);
-  at+=2*refSize+offsetSize+refSize;
-  const rows=[];
-  for(let i=0;i<count;i++){
-    const head=raw.slice(at,at+2);
-    at+=2;
-    const size=Math.ceil(head[1]/2),data=raw.slice(at,at+size);
-    at+=size;
-    rows.push({head,data,refs:Array.from({length:head[0]&7},()=>number(refSize))});
-  }
-  const cells=[];
-  for(let i=count-1;i>=0;i--) cells[i]=finish(rows[i].head,rows[i].data,rows[i].refs.map(x=>cells[x]));
-  return cells[0];
-}
-function serialize(root){
-  // Every parent goes before its children, as the format requires.
-  const order=[],visited=new Set();
-  const visit=x=>{
-    const key=bytesToHex(x.hash);
-    if(visited.has(key)) return;
-    visited.add(key);
-    for(const ref of [...x.refs].reverse()) visit(ref);
-    order.unshift(x);
-  };
-  visit(root);
-  const index=new Map(order.map((x,i)=>[bytesToHex(x.hash),i]));
-  const body=order.flatMap(x=>[...x.head,...x.data,...x.refs.map(ref=>index.get(bytesToHex(ref.hash)))]);
-  return new Uint8Array([0xb5,0xee,0x9c,0x72,1,2,order.length,1,0,body.length>>8,body.length&255,0,...body]);
-}
 // Hashmap with fixed-length keys, using the shortest label for each edge.
 function dictionary(entries,size){
   const [first]=entries[0],last=entries.at(-1)[0];
@@ -132,12 +37,9 @@ export function multisigState({signers,threshold},seqno){
     return [uint(i,8),'100'+(workchain==='0'?'00000000':'11111111')+uint('0x'+hash,256)];
   });
   const data=cell(uint(seqno,256)+uint(threshold,8)+uint(signers.length,8)+'00',[dictionary(entries,8)]);
-  const init=cell('00110',[contractCode(),data]);
-  return {hash:init.hash,data,init,stateInit:()=>toBase64(serialize(init))};
+  return stateInit(contractCode(),data);
 }
-export function deployLink(address,stateInit){
-  return 'ton://transfer/'+address+'?amount='+deployAmount+'&init='+encodeURIComponent(stateInit);
-}
+export const deployLink=(address,init)=>transferLink(address,deployAmount,init);
 
 const K=new Int32Array([
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,

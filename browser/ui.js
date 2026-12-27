@@ -1,7 +1,9 @@
 import {logo} from './logos.js';
 import {networks,pathFor} from './networks.js';
 import {adapt,problems} from './fit.js';
-import {parseAddress,maxSigners} from './multisig.js';
+import {parseAddress} from './ton.js';
+import {maxSigners} from './multisig.js';
+import {activatable,prepare} from './activate.js';
 import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
@@ -137,7 +139,23 @@ const copy={
   signers:['Signers','Підписанти'],
   signatures:['Required signatures','Потрібно підписів'],
   firstOrder:['First Order ID','Номер першої заявки (Order ID)'],
-  deploy:['Deploy in a wallet · 0.1 TON','Розгорнути в гаманці · 0,1 TON'],
+  activate:['Activate','Активувати'],
+  copyActivation:['Copy link','Копіювати посилання'],
+  noWallets:['No TON matches yet','Збігів TON ще немає'],
+  chooseWallet:['Choose a wallet','Виберіть гаманець'],
+  loaded:['TON wallets loaded','Завантажено гаманців TON'],
+  otherRows:['Other networks need no activation. Skipped:','Іншим мережам активація не потрібна. Пропущено:'],
+  badRows:['No wallets found in this file.','У файлі не знайдено гаманців.'],
+  checking:['Checking the address…','Звіряю адресу…'],
+  verified:['✓ The address matches this wallet’s data','✓ Адреса відповідає даним цього гаманця'],
+  mismatch:['The data does not produce this address. Do not send funds to it.','Дані не відповідають цій адресі. Не надсилайте на неї кошти.'],
+  badDeposit:['Enter an amount from 0.05 to 1000 TON.','Введіть суму від 0,05 до 1000 TON.'],
+  infoW5R1:['Creates the wallet on the network. The 12 words stay the same. A W5R1 wallet can also activate itself with its first outgoing transfer.',
+    'Створює гаманець у мережі. 12 слів лишаються тими самими. W5R1 може активуватися й сам під час першого вихідного переказу.'],
+  infoWalletTg:['Creates the wallet and switches its key to the second 12 words in one transfer. Save the JSONL with all 24 words first: after this, the first 12 words alone no longer control the wallet. The link works for 24 hours, reopen this wallet here for a new one.',
+    'Одним переказом створює гаманець і змінює його ключ на другі 12 слів. Спершу збережіть JSONL з усіма 24 словами: після активації самих перших 12 слів уже не вистачить. Посилання діє 24 години, нове можна отримати тут само.'],
+  infoMultisig:['Creates the multisig contract. Then import the address at multisig.ton.org and compare the signers. First Order ID:',
+    'Створює контракт мультисига. Потім імпортуйте адресу на multisig.ton.org і звірте підписантів. Номер першої заявки (Order ID):'],
   copyLink:['Copy deploy link','Копіювати посилання'],
   showState:['Show signers and deployment','Показати підписантів і розгортання'],
   hideState:['Hide signers and deployment','Сховати підписантів і розгортання'],
@@ -275,6 +293,7 @@ function translate(){
   showGuidance(selection(),endings());
   for(const card of $('list').children) translateCard(card);
   renderTabs();
+  renderActivation();
   showStatus();
   $('count').textContent=fmt(results.length);
   $('total').textContent=fmt(attempts||0);
@@ -461,7 +480,6 @@ $('language').onchange=()=>{
   try {localStorage.setItem('ton.language',language)} catch {}
 };
 configure();
-translate();
 $('toggle').disabled=false;
 // Offer the GPU only where a hardware adapter exists. Elsewhere the search runs on the CPU.
 (async()=>{
@@ -537,11 +555,7 @@ function multisigDetails(hit){
     }));
     return line;
   };
-  const link=document.createElement('a');
-  link.className='deploy';
-  link.href=hit.deployLink;
-  link.dataset.text='deploy';
-  return [row('signatures',hit.threshold+' / '+hit.signers.length),row('signers',...hit.signers),row('firstOrder',hit.firstOrderId),link];
+  return [row('signatures',hit.threshold+' / '+hit.signers.length),row('signers',...hit.signers),row('firstOrder',hit.firstOrderId)];
 }
 function render() {
   renderTabs();
@@ -607,6 +621,13 @@ function render() {
         translateCard(card);
       },1800);
     };
+    if(activatable.includes(hit.wallet)){
+      const button=document.createElement('button');
+      button.className='activate';
+      button.dataset.text='activate';
+      button.onclick=()=>{showView('activator');chooseWallet(hit)};
+      card.append(button);
+    }
     translateCard(card);
     $('list').append(card);
   }
@@ -753,9 +774,104 @@ $('toggle').onclick=()=>{
     }
   } catch {failed()}
 };
+// Activator: takes matches from this tab or a saved export and builds the activating transfer.
+let loadedRows=[],rowsNote=null,chosen=null,prepared=null,activationState='',copyState='copyActivation';
+function showView(view){
+  for(const part of document.querySelectorAll('[data-view]')) part.hidden=part.dataset.view!==view;
+  $('searchTab').setAttribute('aria-selected',String(view==='search'));
+  $('activatorTab').setAttribute('aria-selected',String(view==='activator'));
+  if(view==='activator') renderActivation();
+}
+const activationRows=()=>[...loadedRows,...results.filter(x=>activatable.includes(x.wallet))];
+let offered=[];
+function deposit(){
+  const text=$('deposit').value.trim().replace(',','.');
+  if(!/^\d{1,4}(\.\d{1,9})?$/.test(text)) return 0;
+  const [whole,part='']=text.split('.');
+  const nanotons=Number(whole)*1e9+Number(part.padEnd(9,'0'));
+  return nanotons>=5e7&&nanotons<=1e12?nanotons:0;
+}
+function renderActivation(){
+  offered=activationRows();
+  const known=new Set();
+  offered=offered.filter(x=>!known.has(x.address)&&known.add(x.address));
+  const first=new Option(tr(offered.length?'chooseWallet':'noWallets'),'');
+  $('wallets').replaceChildren(first,...offered.map((x,i)=>new Option(display(x.wallet)+' · '+x.address.slice(0,6)+'…'+x.address.slice(-10),i)));
+  $('wallets').disabled=!offered.length;
+  const index=offered.findIndex(x=>x.address===chosen?.address);
+  $('wallets').value=index<0?'':index;
+  $('rowsNote').textContent=!rowsNote?'':!rowsNote.ton&&!rowsNote.other?tr('badRows'):
+    tr('loaded')+': '+fmt(rowsNote.ton)+(rowsNote.other?'. '+tr('otherRows')+' '+fmt(rowsNote.other):'');
+  $('activation').hidden=!chosen;
+  if(!chosen) return;
+  $('activationAddress').textContent=chosen.address;
+  $('activationCheck').textContent=tr(activationState);
+  $('activationCheck').dataset.state=activationState;
+  $('activationReady').hidden=!prepared;
+  if(!prepared) return;
+  $('activationInfo').textContent=tr('info'+chosen.wallet)+(chosen.wallet==='Multisig'?' '+chosen.firstOrderId:'');
+  $('activationExplorer').href=networks.TON.explorer+chosen.address;
+  $('copyActivation').textContent=tr(copyState);
+  const ready=deposit()>0;
+  $('depositError').textContent=ready?'':tr('badDeposit');
+  $('copyActivation').disabled=!ready;
+  if(ready) $('activate').href=prepared.link(deposit());
+  else $('activate').removeAttribute('href');
+}
+async function chooseWallet(row){
+  chosen=row;
+  prepared=null;
+  activationState='checking';
+  renderActivation();
+  let next=null;
+  try {next=await prepare(row)} catch {}
+  if(chosen!==row) return;
+  prepared=next;
+  activationState=next?'verified':'mismatch';
+  renderActivation();
+}
+$('searchTab').onclick=()=>showView('search');
+$('activatorTab').onclick=()=>showView('activator');
+$('wallets').onchange=()=>{
+  const row=offered[$('wallets').value];
+  if(row) chooseWallet(row);
+  else {chosen=prepared=null;renderActivation()}
+};
+$('rows').onchange=async()=>{
+  const file=$('rows').files[0];
+  if(!file) return;
+  const note={ton:0,other:0},rows=[];
+  try {
+    if(file.size>32*1024*1024) throw Error();
+    for(const line of (await file.text()).split('\n')){
+      let row;
+      try {row=JSON.parse(line)} catch {continue}
+      if(typeof row?.address!=='string'||typeof row.wallet!=='string') continue;
+      if(activatable.includes(row.wallet)){rows.push(row);note.ton++}
+      else note.other++;
+    }
+  } catch {}
+  if(file!==$('rows').files[0]) return;
+  loadedRows=rows;
+  rowsNote=note;
+  chosen=prepared=null;
+  renderActivation();
+  if(rows.length===1) chooseWallet(rows[0]);
+};
+$('deposit').oninput=renderActivation;
+// The WalletTg request expires, so the link is rebuilt at the moment of use.
+$('activate').onclick=()=>{if(prepared&&deposit()) $('activate').href=prepared.link(deposit())};
+$('copyActivation').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(prepared.link(deposit()));
+    copyState='copied';
+  } catch {copyState='denied'}
+  $('copyActivation').textContent=tr(copyState);
+  setTimeout(()=>{copyState='copyActivation';$('copyActivation').textContent=tr(copyState)},1800);
+};
 const hints={
   chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
-  wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase. Multisig is a shared wallet: several people approve each transfer.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей.'],
+  wallet:['Telegram uses WalletTg with 12 + 12 words, activated in the Activator tab. W5R1 uses 12 words. Both checks both formats for each phrase. Multisig is a shared wallet: several people approve each transfer.', 'Telegram використовує WalletTg з 12 + 12 словами, його активує вкладка «Активатор». W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей.'],
   form:['Two spellings of one account with different endings. Explorers and multisig.ton.org show contracts as EQ.','Два записи одного рахунку з різними закінченнями. Оглядачі та multisig.ton.org показують контракти як EQ.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль. Розділяйте їх комами, пробілами або новими рядками.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
@@ -791,6 +907,7 @@ function showHint(button,id){
   tip.style.left=Math.max(10,Math.min(rect.left,innerWidth-tip.offsetWidth-10))+'px';
   tip.style.top=(rect.bottom+tip.offsetHeight+10<innerHeight?rect.bottom+6:rect.top-tip.offsetHeight-6)+'px';
 }
+translate();
 for(const id of Object.keys(hints)){
   const target=document.querySelector('[data-hint="'+id+'"],label[for="'+id+'"]') || (id==='gpu'?$('gpu').parentNode:$(id));
   const wrap=document.createElement('div');
