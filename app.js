@@ -3277,6 +3277,12 @@
       button.lastChild.textContent = (name === "all" ? tr("all") : display(name)) + " · " + fmt(totals.get(name));
     }
   }
+  function showWords() {
+    const words2 = [...new Set(results.map((hit) => hit.ending.replace(/^[_-]+|[_-]+$/g, "").toLowerCase()).filter(Boolean))].sort();
+    $("wordCount").textContent = fmt(words2.length);
+    const text = words2.join(", ");
+    if ($("wordList").value !== text) $("wordList").value = text;
+  }
   function multisigDetails(hit) {
     const row = (key, ...values) => {
       const line = document.createElement("div"), name = document.createElement("small");
@@ -3292,6 +3298,7 @@
   }
   function render() {
     renderTabs();
+    showWords();
     const visible = results.map((hit, i) => i).filter((i) => activeTab === "all" || groupOf(results[i].wallet) === activeTab);
     pending = false;
     $("count").textContent = fmt(results.length);
@@ -3486,6 +3493,7 @@
     plot();
     estimate();
     if (!pending) return;
+    showWords();
     if (page || $("list").querySelector('[aria-expanded="true"],button:disabled')) renderTabs();
     else render();
   }
@@ -3629,6 +3637,8 @@
     for (const part of document.querySelectorAll("[data-view]")) part.hidden = part.dataset.view !== view;
     $("searchTab").setAttribute("aria-selected", String(view === "search"));
     $("activatorTab").setAttribute("aria-selected", String(view === "activator"));
+    $("wordsTab").setAttribute("aria-selected", String(view === "words"));
+    if (view === "words") showWords();
     if (view === "activator") renderActivation();
   }
   var activationRows = () => [...loadedRows, ...results.filter((x) => activatable.includes(x.wallet))];
@@ -3683,6 +3693,7 @@
   }
   $("searchTab").onclick = () => showView("search");
   $("activatorTab").onclick = () => showView("activator");
+  $("wordsTab").onclick = () => showView("words");
   $("wallets").onchange = () => {
     const row = offered[$("wallets").value];
     if (row) chooseWallet(row);
