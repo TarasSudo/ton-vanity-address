@@ -151,3 +151,14 @@ small:empty{display:none}
 .gpu input:checked:before{transform:translateX(12px)}
 .gpu input:focus-visible{outline:2px solid #a6fbea;outline-offset:2px}
 .gpu:has(:disabled){opacity:.5;cursor:default}
+/* Multisig */
+#multisigOptions{border:1px solid #2a3b50;border-radius:13px;padding:14px 14px 0;margin-bottom:18px}
+#multisigOptions textarea{font-size:13px;font-weight:400;max-height:220px;overflow-wrap:anywhere}
+.threshold{display:flex;align-items:center;gap:10px;margin-bottom:18px;color:#a0b1c7}
+.threshold input{width:90px;border:1px solid #32455b;background:#0b1421;color:inherit;padding:10px 12px;border-radius:11px;font-size:16px}
+.seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.phrase small{margin:8px 0 0}
+.phrase small+code,.phrase code+code{margin:3px 0;font-size:13px}
+article a.deploy{display:inline-block;margin:12px 0 8px;padding:9px 14px;border-radius:10px;background:#5deacb;color:#082523;font:600 14px system-ui,sans-serif}
+article a.deploy:hover{color:#082523}
+@media(max-width:480px){.seg.four:has([name=wallet]){grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -9,6 +9,7 @@ import {secp256k1} from '@noble/curves/secp256k1';
 import {keccak_256} from '@noble/hashes/sha3';
 import {bytesToHex} from '@noble/hashes/utils';
 import {gpuBatch} from './gpu.js';
+import {addressSearch,multisigState,friendly as accountAddress,formatAddress,deployLink} from './multisig.js';
 import sodium from 'libsodium-wrappers';
 import binary from './batch.wasm';
 import { ed25519 } from '@noble/curves/ed25519';
@@ -123,8 +124,64 @@ async function accelerator() {
   } catch {}
   return null;
 }
-self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu}}) => {
+// A multisig has no phrase of its own. Each attempt is a new number for its first order.
+function searchMultisig({mode,targets,trackTargets,multisig}){
+  const {config,bounceable,start,step,index}=multisig;
+  const ignoreCase=mode==='any';
+  const all=new Set(targets.Multisig),seen=new Set();
+  const sizes=[...new Set(targets.Multisig.map(x=>x.length))].sort((a,b)=>b-a);
+  const alphabet=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'].map(c=>ignoreCase?c.toLowerCase():c);
+  // The last three characters come from the last 18 bits. Rule out most attempts by them alone.
+  const tails=new Set(targets.Multisig.map(x=>x.slice(-3)));
+  const possible=Uint8Array.from({length:1<<18},(_,i)=>{
+    const tail=alphabet[i>>12]+alphabet[i>>6&63]+alphabet[i&63];
+    return Number(tails.has(tail)||tails.has(tail.slice(1))||tails.has(tail.slice(2)));
+  });
+  const addressOf=addressSearch(config,bounceable);
+  const signers=config.signers.map(formatAddress);
+  const size=65536;
+  let attempts=0,last=performance.now(),hits=[];
+  postMessage({engine:'JavaScript'});
+  for(let base=start+index*size;;base+=step*size){
+    if(!Number.isSafeInteger(base+size)) throw Error('Out of numbers');
+    for(let seqno=base;seqno<base+size;seqno++){
+      const raw=addressOf(seqno);
+      attempts++;
+      if(!possible[(raw[33]&3)<<16|raw[34]<<8|raw[35]]) continue;
+      const text=btoa(String.fromCharCode(...raw)).replaceAll('+','-').replaceAll('/','_');
+      const key=ignoreCase?text.toLowerCase():text;
+      const matched=[];
+      for(const n of sizes){
+        const tail=key.slice(-n);
+        if(!all.has(tail)||seen.has(tail)) continue;
+        matched.push(tail);
+        if(trackTargets) seen.add(tail);
+      }
+      if(!matched.length) continue;
+      // Rebuild the contract state from scratch before showing an address that will hold funds.
+      const state=multisigState(config,seqno);
+      const address=accountAddress(state.hash,bounceable);
+      if(address!==text) throw Error('Multisig mismatch');
+      const stateInit=state.stateInit();
+      const hit={wallet:'Multisig',address,ending:address.slice(-matched[0].length),network:'mainnet',
+        format:'multisig-v2',threshold:config.threshold,signers,firstOrderId:String(seqno),
+        stateInit,deployLink:deployLink(accountAddress(state.hash,false),stateInit),activation:'required'};
+      if(trackTargets) hit.matches=matched;
+      hits.push(hit);
+      if(hits.length===500) flush(base+size);
+    }
+    if(hits.length||performance.now()-last>=300) flush(base+size);
+  }
+  function flush(next){
+    postMessage({attempts,hits,next});
+    attempts=0;
+    hits=[];
+    last=performance.now();
+  }
+}
+self.onmessage = async ({data:{mode,targets,kinds,trackTargets,gpu,multisig}}) => {
   try {
+    if(multisig) return searchMultisig({mode,targets,trackTargets,multisig});
     const hasExternal=kinds.some(k=>networks[k]);
     const size=gpu?(hasExternal?128:2048):4;
     const batch = gpu?await gpuBatch(size):await accelerator();

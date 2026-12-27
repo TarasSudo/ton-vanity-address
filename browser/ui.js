@@ -1,6 +1,7 @@
 import {logo} from './logos.js';
 import {networks,pathFor} from './networks.js';
 import {adapt,problems} from './fit.js';
+import {parseAddress,maxSigners} from './multisig.js';
 import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
@@ -9,10 +10,10 @@ const $ = id => document.getElementById(id);
 const radios=[...document.querySelectorAll('.seg input')];
 const choice=name=>radios.find(x=>x.name===name&&x.checked).value;
 const controls = [$('gpu'),$('suffix'),$('threads'),...radios];
-controls.push($('minimum'),$('single'),$('dictionary'));
+controls.push($('minimum'),$('single'),$('dictionary'),$('signers'),$('threshold'));
 const evm=Object.keys(networks).filter(name=>networks[name].format==='evm');
 const groups=Object.keys(networks).filter(name=>!evm.includes(name)||name==='Ethereum');
-const display=name=>name==='Ethereum'?'EVM':name;
+const display=name=>name==='Ethereum'?'EVM':name==='Multisig'?tr('multisig'):name;
 const groupOf=kind=>networks[kind]?kind:'TON';
 const checks=[];
 for(const name of groups){
@@ -43,6 +44,23 @@ const examples={TON:['_OK','BOT','-TON'],Bitcoin:['sats','777','ace'],Ethereum:[
   TRON:['TRX','USDT','888'],Zcash:['ZEC','zk','777'],Dogecoin:['Doge','wow','777'],Litecoin:['ltc','777','ace'],'Bitcoin Cash':['cash','777','ace']};
 const commonExamples=['777','ace','cafe'];
 const selection=()=>checks.filter(box=>box.checked).map(box=>box.value);
+const multisigChosen=()=>selection().includes('TON')&&choice('wallet')==='multisig';
+const signerList=()=>$('signers').value.split(/[\s,;]+/).filter(Boolean);
+// The reason the multisig cannot be searched yet, or ''.
+let badSigner='';
+function multisigProblem(){
+  const list=signerList(),parsed=list.map(parseAddress);
+  badSigner='';
+  if(selection().length>1) return 'alone';
+  if(!list.length) return 'noSigners';
+  const wrong=parsed.indexOf('');
+  if(wrong>=0){badSigner=list[wrong];return 'badSigner'}
+  const repeated=parsed.findIndex((x,i)=>parsed.indexOf(x)!==i);
+  if(repeated>=0){badSigner=list[repeated];return 'sameSigner'}
+  if(list.length>maxSigners) return 'manySigners';
+  const threshold=Number($('threshold').value);
+  return Number.isInteger(threshold)&&threshold>=1&&threshold<=list.length?'':'threshold';
+}
 const lettersOf=name=>alphabets[networks[name].format];
 // Addresses in these formats have no uppercase letters, so letter case is not a choice.
 const lowerOnly=names=>names.length>0&&names.every(name=>lettersOf(name)===base32);
@@ -108,6 +126,21 @@ let language='en';
 let gpuActive=false;
 const copy={
   all:['All','Усі'],
+  multisig:['Multisig','Мультисиг'],
+  alone:['Multisig is searched on its own. Leave only TON selected.','Мультисиг шукається окремо. Залиште вибраною лише TON.'],
+  noSigners:['Enter the signer addresses.','Введіть адреси підписантів.'],
+  badSigner:['Not a valid mainnet TON address','Це не адреса основної мережі TON'],
+  sameSigner:['This signer is entered twice','Цього підписанта введено двічі'],
+  manySigners:['Enter up to 32 signers.','Введіть щонайбільше 32 підписанти.'],
+  threshold:['Required signatures must be between 1 and the number of signers.','Кількість підписів має бути від 1 до кількості підписантів.'],
+  signerCount:['of','з'],
+  signers:['Signers','Підписанти'],
+  signatures:['Required signatures','Потрібно підписів'],
+  firstOrder:['First Order ID','Номер першої заявки (Order ID)'],
+  deploy:['Deploy in a wallet · 0.1 TON','Розгорнути в гаманці · 0,1 TON'],
+  copyLink:['Copy deploy link','Копіювати посилання'],
+  showState:['Show signers and deployment','Показати підписантів і розгортання'],
+  hideState:['Hide signers and deployment','Сховати підписантів і розгортання'],
   choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
   file:['Choose a TXT file.','Виберіть файл TXT.'],
   badFile:['Use a UTF-8 TXT file with 1–9 character endings (A–Z, 0–9, _ or -), up to 10,000 entries.','Потрібен TXT у UTF-8, до 10 000 закінчень по 1–9 символів (A–Z, 0–9, _ або -).'],
@@ -147,7 +180,9 @@ $('state').textContent='Ready';
 const labels=document.querySelectorAll('[data-uk]');
 for(const el of labels) el.dataset.en=el.textContent;
 function showError(){
-  $('error').textContent=errorKey&&(errorKey!=='blank'||asked)?tr(errorKey)+(errorKey==='badFile'&&badEntry?' → '+badEntry.slice(0,24):''):'';
+  const detail=errorKey==='badFile'?badEntry.slice(0,24):['badSigner','sameSigner'].includes(errorKey)?badSigner.slice(0,48):'';
+  const quiet=['blank','noSigners','threshold'].includes(errorKey)&&!asked;
+  $('error').textContent=errorKey&&!quiet?tr(errorKey)+(detail?' → '+detail:''):'';
 }
 function showStatus(){
   $('state').textContent=statusKey?tr(statusKey):$('state').dataset[language];
@@ -345,19 +380,24 @@ function configure(){
   const wallet=choice('wallet');
   $('group').hidden=!selected.includes('Ethereum');
   $('walletOptions').hidden=!selected.includes('TON');
+  const multisig=multisigChosen();
+  $('multisigOptions').hidden=!multisig;
+  $('signerCount').textContent=tr('signerCount')+' '+fmt(signerList().length);
+  $('gpuOption').hidden=multisig;
   $('tabs').hidden=$('suffix').value.trim()!=='taras';
   $('filters').hidden=!useDictionary;
   $('manual').hidden=useDictionary;
   $('single').setAttribute('aria-pressed',String(!useDictionary));
   $('dictionary').setAttribute('aria-pressed',String(useDictionary));
   const symbol=choice('prefix');
-  $('preview').textContent=selected.length===1?(networks[selected[0]].prefix??'0x')+'…'+(selected[0]==='TON'&&symbol!=='both'?symbol:''):'…';
+  $('preview').textContent=selected.length===1?(multisig?choice('form'):networks[selected[0]].prefix??'0x')+'…'+(selected[0]==='TON'&&symbol!=='both'?symbol:''):'…';
   const own=useDictionary && $('source').value==='custom';
   const entries=useDictionary?(own?custom:lists[$('source').value]):endings();
   showGuidance(selected,entries);
   const invalid=!entries.length || entries.some(x=>!/^[a-zA-Z0-9_-]{1,9}$/.test(x));
   errorKey=!selected.length?'choose':own&&!entries.length?fileError||'file':
     !useDictionary&&!entries.length?'blank':!useDictionary&&entries.length>10?'limit':invalid?'invalid':'';
+  if(!errorKey&&multisig) errorKey=multisigProblem();
   trackTargets=useDictionary || entries.length>1;
   kinds=[];targets={};done={};counts={};notes=[];
   const mode=caseMode();
@@ -385,7 +425,7 @@ function configure(){
     note.names.push(name);
     if(note.names.length===1 && (note.skipped.length||note.changed.length)) notes.push(note);
     if(!valid.length) continue;
-    const variants=name!=='TON'?[name]:wallet==='both'?['W5R1','WalletTg']:[wallet];
+    const variants=name!=='TON'?[name]:multisig?['Multisig']:wallet==='both'?['W5R1','WalletTg']:[wallet];
     for(const kind of variants){
       kinds.push(kind);
       targets[kind]=valid;
@@ -397,7 +437,7 @@ function configure(){
   showError();
   progress();
 }
-$('suffix').oninput=()=>{asked=false;configure()};
+for(const id of ['suffix','signers','threshold']) $(id).oninput=()=>{asked=false;configure()};
 $('fix').onclick=()=>{autoFix=!autoFix;configure()};
 $('dictionary').onclick=()=>{useDictionary=true;configure()};
 $('single').onclick=()=>{useDictionary=false;configure()};
@@ -409,6 +449,7 @@ $('threads').oninput=()=>{$('threadCount').textContent=$('threads').value+' / '+
 $('threads').oninput();
 const matchLimit = 500;
 let runMatches = 0;
+let lastMultisig = {key:'',next:1};
 const results = [], workers = [], historyRates = [];
 let start, timer, attempts, previous, last, page=0, pending=false;
 const fmt = n => n.toLocaleString(language);
@@ -451,10 +492,12 @@ plot();
 function translateCard(card){
   const reveal=card.querySelector('.reveal');
   const copyButton=card.querySelector('.copy');
-  const label=tr(reveal.getAttribute('aria-expanded')==='true'?'hide':'show');
+  const multisig='multisig' in card.dataset;
+  const label=tr((reveal.getAttribute('aria-expanded')==='true'?'hide':'show')+(multisig?'State':''));
   reveal.title=label;
   reveal.setAttribute('aria-label',label);
-  copyButton.textContent=tr(copyButton.dataset.state);
+  copyButton.textContent=tr(multisig&&copyButton.dataset.state==='copy'?'copyLink':copyButton.dataset.state);
+  for(const part of card.querySelectorAll('[data-text]')) part.textContent=tr(part.dataset.text);
   if(card.querySelector('a').hasAttribute('href')) card.querySelector('a').title=tr('open');
 }
 function renderTabs(){
@@ -483,6 +526,23 @@ function renderTabs(){
     button.lastChild.textContent=(name==='all'?tr('all'):display(name))+' · '+fmt(totals.get(name));
   }
 }
+function multisigDetails(hit){
+  const row=(key,...values)=>{
+    const line=document.createElement('div'),name=document.createElement('small');
+    name.dataset.text=key;
+    line.append(name,...values.map(value=>{
+      const code=document.createElement('code');
+      code.textContent=value;
+      return code;
+    }));
+    return line;
+  };
+  const link=document.createElement('a');
+  link.className='deploy';
+  link.href=hit.deployLink;
+  link.dataset.text='deploy';
+  return [row('signatures',hit.threshold+' / '+hit.signers.length),row('signers',...hit.signers),row('firstOrder',hit.firstOrderId),link];
+}
 function render() {
   renderTabs();
   const visible=results.map((hit,i)=>i).filter(i=>activeTab==='all'||groupOf(results[i].wallet)===activeTab);
@@ -503,8 +563,10 @@ function render() {
     <div class="phrase" hidden></div>`;
     card.querySelector('b').textContent='#'+String(visible[index]+1).padStart(3,'0');
     card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
-    if(networks[hit.wallet]){
-      card.querySelector('.wallet-icon').replaceWith(logo(hit.wallet));
+    const multisig=hit.wallet==='Multisig';
+    if(multisig) card.dataset.multisig='';
+    if(networks[hit.wallet]||multisig){
+      card.querySelector('.wallet-icon').replaceWith(logo(multisig?'TON':hit.wallet));
       card.querySelector('.match-head span').dataset.network=hit.wallet;
     }
     card.querySelector('.match-head span').append(display(hit.wallet));
@@ -519,7 +581,8 @@ function render() {
       phrase.hidden=!phrase.hidden;
       reveal.setAttribute('aria-expanded',String(!phrase.hidden));
       phrase.replaceChildren();
-      if(!phrase.hidden) for(const line of hit.phrase.match(/(?:\S+\s*){12}/g)){
+      if(!phrase.hidden&&multisig) phrase.append(...multisigDetails(hit));
+      else if(!phrase.hidden) for(const line of hit.phrase.match(/(?:\S+\s*){12}/g)){
         const row=document.createElement('code');
         row.textContent=line.trim();
         phrase.append(row);
@@ -531,7 +594,7 @@ function render() {
       if(copyButton.dataset.state!=='copy') return;
       copyButton.disabled=true;
       try {
-        await navigator.clipboard.writeText(hit.phrase);
+        await navigator.clipboard.writeText(multisig?hit.deployLink:hit.phrase);
         copyButton.dataset.state='copied';
       } catch {
         copyButton.dataset.state='denied';
@@ -599,6 +662,8 @@ $('toggle').onclick=()=>{
   asked=true;
   configure();
   if(errorKey==='blank') $('suffix').focus();
+  if(['noSigners','badSigner','sameSigner','manySigners'].includes(errorKey)) $('signers').focus();
+  if(errorKey==='threshold') $('threshold').focus();
   if(errorKey) return;
   const mode=caseMode();
   $('eta').textContent='—';
@@ -622,7 +687,15 @@ $('toggle').onclick=()=>{
   try {
     if(!crypto.subtle) return failed();
     const threads=Number($('threads').value);
-    for(let i=0;i<threads+Number($('gpu').checked);i++){
+    const multisig=multisigChosen()&&{config:{signers:signerList().map(parseAddress),threshold:Number($('threshold').value)},
+      bounceable:choice('form')==='EQ',step:threads};
+    if(multisig){
+      // The same search always goes over the same numbers, so a repeat run continues after the last one.
+      const key=JSON.stringify([multisig.config,multisig.bounceable,mode,targets]);
+      if(key!==lastMultisig.key) lastMultisig={key,next:1};
+      multisig.start=lastMultisig.next;
+    }
+    for(let i=0;i<threads+Number(!multisig&&$('gpu').checked);i++){
       const gpu=i===threads;
       const w=new Worker(workerURL);
       workers.push(w);
@@ -645,6 +718,7 @@ $('toggle').onclick=()=>{
           return;
         }
         attempts+=data.attempts;
+        if(data.next>lastMultisig.next) lastMultisig.next=data.next;
         for(const hit of data.hits){
           if(trackTargets){
             const seen=done[hit.wallet];
@@ -675,13 +749,14 @@ $('toggle').onclick=()=>{
           showStatus();
         }
       };
-      w.postMessage({gpu,kinds,mode,targets,trackTargets});
+      w.postMessage({gpu,kinds,mode,targets,trackTargets,multisig:multisig&&{...multisig,index:i}});
     }
   } catch {failed()}
 };
 const hints={
   chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
-  wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази.'],
+  wallet:['Telegram uses WalletTg with 12 + 12 words and separate activation. W5R1 uses 12 words. Both checks both formats for each phrase. Multisig is a shared wallet: several people approve each transfer.', 'Telegram використовує WalletTg з 12 + 12 словами й окремою активацією. W5R1 використовує 12 слів. «Обидва» перевіряє два формати для кожної фрази. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей.'],
+  form:['Two spellings of one account with different endings. Explorers and multisig.ton.org show contracts as EQ.','Два записи одного рахунку з різними закінченнями. Оглядачі та multisig.ton.org показують контракти як EQ.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль. Розділяйте їх комами, пробілами або новими рядками.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
   source:['english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.', 'english.txt містить поширені слова. ENABLE — великий словник із рідкісними словами. Власний TXT читається на пристрої, повтори рахуються один раз.'],

@@ -45,6 +45,15 @@ WalletTg addresses follow the [official derivation](https://docs.ton.org/contrac
 
 Select one or more networks. Each generated phrase is checked across the selected formats. The EVM group uses one Ethereum derivation per phrase. Only compatible endings are checked, and the page names the characters that do not fit each network. **Fix automatically** adapts endings per network: it drops _ and -, changes letter case, then tries lookalikes such as o → 0. Networks where the ending already fits keep it unchanged. Match tabs filter the view and the export includes all matches. A custom TXT list stays in the tab.
 
+## TON multisig
+
+Choose **Multisig** as the wallet type, enter the signer addresses and the number of required signatures. The page then searches for an address of the official [multisig v2](https://github.com/ton-blockchain/multisig-contract-v2) contract with your ending. [multisig.js](browser/multisig.js) embeds the compiled code published in that repository, the same code that [multisig.ton.org](https://multisig.ton.org/) requires.
+
+- Each attempt changes only `next_order_seqno`, the number of the first order. Signers and threshold stay as entered, there are no proposers, and orders are numbered one after another. The first order must use the Order ID shown with the match. Each later order adds 1.
+- A multisig has no phrase of its own. The match contains public data only: signers, threshold, first Order ID, StateInit and a `ton://transfer` deployment link that sends 0.1 TON. Keep the export until the contract is deployed, because the address cannot be deployed without its StateInit.
+- EQ and UQ are two spellings of the same account with different endings. Explorers and multisig.ton.org show contracts as EQ.
+- After deployment, compare the signers and threshold at multisig.ton.org and make a small test transfer before funding the address.
+
 ## Assets
 
 Network marks are bundled locally from [Web3 Icons](https://web3icons.io/) via @web3icons/core 4.0.62 (MIT).

@@ -29,11 +29,23 @@
 <p data-uk="Спільна адреса 0x для всіх цих мереж. Один збіг, окремі баланси.">One 0x address works across these networks. Each match counts once. Balances are separate.</p>
 <div id="members"></div></details>
 <div id="walletOptions"><span class="label" id="walletLabel" data-hint="wallet" data-uk="Для якого гаманця?">Wallet type</span>
-<div class="seg three" role="radiogroup" aria-labelledby="walletLabel">
+<div class="seg four" role="radiogroup" aria-labelledby="walletLabel">
 <label><input type="radio" name="wallet" value="WalletTg"><span data-uk="Телеграм">Telegram</span></label>
 <label><input type="radio" name="wallet" value="W5R1"><span data-uk="W5R1">W5R1</span></label>
 <label><input type="radio" name="wallet" value="both" checked><span data-uk="Обидва">Both</span></label>
+<label><input type="radio" name="wallet" value="multisig"><span data-uk="Мультисиг">Multisig</span></label>
 </div>
+<div id="multisigOptions" hidden>
+<label for="signers" data-uk="Адреси підписантів · до 32">Signer addresses · up to 32</label>
+<div class="input"><textarea id="signers" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="UQ…&#10;UQ…&#10;UQ…"></textarea></div>
+<small data-uk="По одній адресі TON в рядку. Це звичайні гаманці учасників, фрази не потрібні.">One TON address per line. Use the members’ existing wallets, no phrases needed.</small>
+<label for="threshold" data-uk="Скільки підписів потрібно">Required signatures</label>
+<div class="threshold"><input id="threshold" type="number" inputmode="numeric" min="1" max="32" step="1" value="2"><span id="signerCount"></span></div>
+<span class="label" id="formLabel" data-hint="form" data-uk="Вигляд адреси">Address form</span>
+<div class="seg two" role="radiogroup" aria-labelledby="formLabel">
+<label><input type="radio" name="form" value="EQ" checked><span>EQ…</span></label>
+<label><input type="radio" name="form" value="UQ"><span>UQ…</span></label>
+</div></div>
 </div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
 <div class="input"><span id="preview">UQ…</span><textarea id="suffix" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint"></textarea></div>
@@ -73,7 +85,7 @@
 <div class="speed"><strong id="rate">0</strong> <span data-uk="спроб/с">attempts/s</span></div>
 <small id="engine"></small><canvas width="840" height="154"></canvas>
 <div class="row eta"><span data-hint="eta" data-uk="Середній час до нового збігу">Mean time to next match</span><b id="eta">—</b></div>
-<div class="row"><span data-uk="Перевірено фраз">Phrases checked</span><b id="total">0</b></div>
+<div class="row"><span data-uk="Перевірено варіантів">Attempts checked</span><b id="total">0</b></div>
 <div class="row"><span data-uk="Час пошуку">Elapsed time</span><b id="clock">00:00:00</b></div>
 <div class="row"><span data-hint="run" data-uk="Збігів за запуск">Matches this run</span><b id="runCount">0</b></div>
 <div id="progress"></div>
@@ -82,6 +94,7 @@
 <p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції.">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet.</span></p>
 <p data-uk="Інші мережі · 12 слів BIP39. Звірте адресу в сумісному застосунку за шляхом із JSONL.">Other networks use 12 BIP39 words. Verify the address in a compatible wallet using the path in your JSONL export.</p>
 <p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. До зміни ключа гаманцем керують перші 12 слів, після неї — другі 12. Для розгортання та зміни ключа потрібен сумісний інструмент WalletTg з підтримкою rotation mnemonic. Перевірте підтримку та адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. The first 12 words control the wallet until the key is rotated, then the second 12 do. Deployment and key rotation require a separate WalletTg tool supporting rotation mnemonics. Verify compatibility and the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
+<p><b data-uk="Мультисиг.">Multisig.</b> <span data-uk="Власної фрази немає: переказ підтверджують гаманці підписантів. Збережіть JSONL. Натисніть око біля збігу й відкрийте посилання розгортання в гаманці, наприклад Tonkeeper, або скопіюйте його. Воно надсилає 0,1 TON і створює контракт за знайденою адресою. Потім імпортуйте адресу на">It has no phrase of its own, transfers are approved by the signers’ wallets. Save the JSONL. Press the eye next to a match and open the deployment link in a wallet such as Tonkeeper, or copy it. It sends 0.1 TON and creates the contract at the address you found. Then import the address at</span> <a href="https://multisig.ton.org/" target="_blank" rel="noopener noreferrer">multisig.ton.org</a><span data-uk=", звірте підписантів і поріг та проведіть малий пробний переказ, перш ніж поповнювати гаманець. Номер першої заявки (Order ID) введіть зі збігу, далі номери зростають на 1.">, compare the signers and threshold, and make a small test transfer before funding it. Enter the first Order ID from the match. Each later order adds 1.</span></p>
 </details>
 <details class="guide faq">
 <summary data-uk="FAQ · Як працює пошук і як перевірити приватність?">FAQ · How does search work? Can I verify privacy?</summary>
