@@ -20,20 +20,33 @@
 <header><strong><i>▽</i> <span data-uk="Гарні адреси">Vanity Wallet</span></strong><a class="github" href="https://github.com/TarasSudo/ton-vanity-address" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">&lt;/&gt;</span> GitHub</a><select id="language" aria-label="Language / Мова"><option value="en" lang="en">English</option><option value="uk" lang="uk">Українська</option></select></header>
 <main>
 <h1 data-uk="Підбір закінчення адреси">Find a custom wallet address</h1>
-<p data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
-<div class="grid">
+<div class="tabs views" role="tablist"><button id="searchTab" role="tab" aria-selected="true" data-uk="Пошук">Search</button><button id="activatorTab" role="tab" aria-selected="false" data-uk="Активатор">Activator</button></div>
+<p data-view="search" data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
+<div class="grid" data-view="search">
 <section>
-<span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейни">Blockchains</span>
-<div id="chain" role="group" aria-labelledby="chainLabel"></div>
+<span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейн">Blockchain</span>
+<div id="chainMenu"><button id="chainButton" type="button" aria-expanded="false" aria-controls="chain" aria-labelledby="chainLabel chainNames"><span id="chainNames">TON</span></button>
+<div id="chain" role="group" aria-labelledby="chainLabel" hidden></div></div>
 <details id="group" hidden><summary><span data-uk="Які 11 мереж входять в EVM?">Which 11 networks are in EVM?</span></summary>
 <p data-uk="Спільна адреса 0x для всіх цих мереж. Один збіг, окремі баланси.">One 0x address works across these networks. Each match counts once. Balances are separate.</p>
 <div id="members"></div></details>
-<div id="walletOptions"><span class="label" id="walletLabel" data-hint="wallet" data-uk="Для якого гаманця?">Wallet type</span>
-<div class="seg three" role="radiogroup" aria-labelledby="walletLabel">
-<label><input type="radio" name="wallet" value="WalletTg"><span data-uk="Телеграм">Telegram</span></label>
-<label><input type="radio" name="wallet" value="W5R1"><span data-uk="W5R1">W5R1</span></label>
-<label><input type="radio" name="wallet" value="both" checked><span data-uk="Обидва">Both</span></label>
+<div id="walletOptions"><span class="label" id="walletLabel" data-hint="wallet" data-uk="Тип гаманця:">Wallet type:</span>
+<div class="seg three boxes" role="group" aria-labelledby="walletLabel">
+<label><input type="checkbox" name="wallet" value="WalletTg" checked><span data-uk="Телеграм">Telegram</span></label>
+<label><input type="checkbox" name="wallet" value="W5R1" checked><span data-uk="W5R1">W5R1</span></label>
+<label><input type="checkbox" name="wallet" value="multisig"><span data-uk="Мультисиг">Multisig</span></label>
 </div>
+<div id="multisigOptions" hidden>
+<label for="signers" data-uk="Адреси підписантів · до 32">Signer addresses · up to 32</label>
+<div class="input"><textarea id="signers" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="UQ…&#10;UQ…&#10;UQ…"></textarea></div>
+<small data-uk="По одній адресі TON в рядку. Це звичайні гаманці учасників, фрази не потрібні.">One TON address per line. Use the members’ existing wallets, no phrases needed.</small>
+<label for="threshold" data-uk="Скільки підписів потрібно">Required signatures</label>
+<div class="threshold"><input id="threshold" type="number" inputmode="numeric" min="1" max="32" step="1" value="2"><span id="signerCount"></span></div>
+<span class="label" id="formLabel" data-hint="form" data-uk="Вигляд адреси">Address form</span>
+<div class="seg two" role="radiogroup" aria-labelledby="formLabel">
+<label><input type="radio" name="form" value="EQ" checked><span>EQ…</span></label>
+<label><input type="radio" name="form" value="UQ"><span>UQ…</span></label>
+</div></div>
 </div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
 <div class="input"><span id="preview">UQ…</span><textarea id="suffix" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint"></textarea></div>
@@ -73,15 +86,36 @@
 <div class="speed"><strong id="rate">0</strong> <span data-uk="спроб/с">attempts/s</span></div>
 <small id="engine"></small><canvas width="840" height="154"></canvas>
 <div class="row eta"><span data-hint="eta" data-uk="Середній час до нового збігу">Mean time to next match</span><b id="eta">—</b></div>
-<div class="row"><span data-uk="Перевірено фраз">Phrases checked</span><b id="total">0</b></div>
+<div class="row"><span data-uk="Перевірено варіантів">Attempts checked</span><b id="total">0</b></div>
 <div class="row"><span data-uk="Час пошуку">Elapsed time</span><b id="clock">00:00:00</b></div>
 <div class="row"><span data-hint="run" data-uk="Збігів за запуск">Matches this run</span><b id="runCount">0</b></div>
 <div id="progress"></div>
 </section></div>
+<section id="activator" data-view="activator" hidden>
+<h2 data-uk="Активувати гаманець TON">Activate a TON wallet</h2>
+<p data-uk="Активатор створює посилання для іншого вашого гаманця, у якому вже є TON. Ви підтверджуєте переказ там, і знайдений гаманець з’являється в мережі. Фрази не залишають цю вкладку.">The activator builds a link for another wallet of yours that already holds TON. You approve the transfer there and the found wallet appears on the network. Phrases stay in this tab.</p>
+<label for="wallets" data-uk="Знайдений гаманець">Found wallet</label>
+<select id="wallets"></select>
+<label for="rows" data-uk="Або відкрийте збережений JSONL">Or open a saved JSONL</label>
+<input id="rows" type="file" accept=".jsonl,.ndjson,.json,.txt">
+<small id="rowsNote" role="status"></small>
+<div id="activation" hidden>
+<code id="activationAddress"></code>
+<div id="activationCheck" role="status"></div>
+<div id="activationReady">
+<p id="activationInfo"></p>
+<label for="deposit" data-uk="Сума переказу, TON">Transfer amount, TON</label>
+<div class="threshold"><input id="deposit" type="text" inputmode="decimal" value="0.1" autocomplete="off"><span data-uk="Залишок після комісії лишається на цьому гаманці.">What is left after fees stays on this wallet.</span></div>
+<div id="depositError" role="alert"></div>
+<div class="actions"><a id="activate" class="action" data-uk="Активувати через гаманець">Activate with a wallet app</a><button id="copyActivation" type="button"></button></div>
+<a id="activationExplorer" target="_blank" rel="noopener noreferrer" data-uk="Перевірити стан в оглядачі ↗">Check the state in an explorer ↗</a>
+</div></div>
+</section>
 <details class="guide"><summary data-uk="Як активувати гаманець?">How do I activate a wallet?</summary>
-<p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції.">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet.</span></p>
+<p><b data-uk="W5R1 · 12 слів.">W5R1 · 12 words.</b> <span data-uk="Імпортуйте фразу в застосунок із підтримкою BIP39 та шляху m/44′/607′/0′. Виберіть W5R1 і звірте адресу перед поповненням. Гаманець розгортається під час першої вихідної транзакції або через вкладку «Активатор».">Import the phrase into an app supporting BIP39 and the m/44′/607′/0′ path. Select W5R1 and verify the address before funding it. Your first outgoing transaction deploys the wallet, or use the Activator tab.</span></p>
 <p data-uk="Інші мережі · 12 слів BIP39. Звірте адресу в сумісному застосунку за шляхом із JSONL.">Other networks use 12 BIP39 words. Verify the address in a compatible wallet using the path in your JSONL export.</p>
-<p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. До зміни ключа гаманцем керують перші 12 слів, після неї — другі 12. Для розгортання та зміни ключа потрібен сумісний інструмент WalletTg з підтримкою rotation mnemonic. Перевірте підтримку та адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. The first 12 words control the wallet until the key is rotated, then the second 12 do. Deployment and key rotation require a separate WalletTg tool supporting rotation mnemonics. Verify compatibility and the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
+<p><b>WalletTg · 12 + 12</b> <span data-uk="Збережіть усі 24 слова. До зміни ключа гаманцем керують перші 12 слів, після неї — другі 12. Вкладка «Активатор» розгортає гаманець і змінює ключ одним переказом. Після цього імпортуйте всі 24 слова в застосунок із підтримкою rotation mnemonic і звірте адресу перед поповненням. Рекомендоване поповнення із запасом на комісії — 0,1 TON.">Keep both sets of 12 words. The first 12 words control the wallet until the key is rotated, then the second 12 do. The Activator tab deploys the wallet and rotates the key in one transfer. Then import all 24 words into an app that supports rotation mnemonics and verify the address before funding. A suggested deposit of 0.1 TON leaves room for fees.</span></p>
+<p><b data-uk="Мультисиг.">Multisig.</b> <span data-uk="Власної фрази немає: переказ підтверджують гаманці підписантів. Збережіть JSONL. Виберіть збіг у вкладці «Активатор» і підтвердьте переказ у гаманці, наприклад Tonkeeper. Він створює контракт за знайденою адресою. Потім імпортуйте адресу на">It has no phrase of its own, transfers are approved by the signers’ wallets. Save the JSONL. Choose the match in the Activator tab and approve the transfer in a wallet such as Tonkeeper. It creates the contract at the address you found. Then import the address at</span> <a href="https://multisig.ton.org/" target="_blank" rel="noopener noreferrer">multisig.ton.org</a><span data-uk=", звірте підписантів і поріг та проведіть малий пробний переказ, перш ніж поповнювати гаманець. Номер першої заявки (Order ID) введіть зі збігу, далі номери зростають на 1.">, compare the signers and threshold, and make a small test transfer before funding it. Enter the first Order ID from the match. Each later order adds 1.</span></p>
 </details>
 <details class="guide faq">
 <summary data-uk="FAQ · Як працює пошук і як перевірити приватність?">FAQ · How does search work? Can I verify privacy?</summary>
@@ -100,7 +134,7 @@
 <h3 data-uk="Як перевірити код?">How can I check the code?</h3>
 <p data-uk="Відкрийте вкладку Network у засобах розробника й запустіть пошук. Можна зібрати сайт із GitHub або попросити ШІ перевірити код і залежності на передачу чи збереження ключів. Давайте ШІ лише публічний код. Висновок ШІ не гарантує безпеки. Посилання на оглядач відкриває публічну адресу на сторонньому сайті.">Open the Network panel in developer tools and start a search. You can build from GitHub or ask AI to review the code and dependencies for key storage or transmission. Share only public code with AI. An AI review cannot guarantee security. Explorer links disclose the public address to a third party.</p>
 </details>
-<section class="results"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
+<section class="results" data-view="search"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
 <p id="emptyNote" data-uk="Тут з’являться знайдені гаманці.">Matching wallets will appear here.</p>
 <p id="resultNote" hidden data-uk="Результати зберігаються у вкладці до її закриття або оновлення. Адреси зі стрілкою відкриваються в оглядачі. Оглядач отримає публічну адресу. До активації історія може бути порожньою.">Matches stay in this tab until you reload or close it. Addresses marked ↗ open in a public explorer and share the address with it. Transaction history may be empty before activation.</p>
 <div id="resultTabs"></div><div id="list"></div>
