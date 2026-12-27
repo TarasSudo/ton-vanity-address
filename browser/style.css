@@ -178,3 +178,5 @@ small:empty{display:none}
 .actions button{background:#1b3541;color:#67efd5}
 #activationExplorer{color:#73d6ff;font-size:14px}
 .results .activate{margin-top:10px;padding:8px 14px}
+.meaning{font:14px/1.6 system-ui,sans-serif;color:#a0b1c7;margin-left:8px;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meaning:empty{display:none}

@@ -2,7 +2,7 @@
   "name": "browser",
   "version": "1.0.0",
   "scripts": {
-    "build": "esbuild worker.js --bundle --loader:.wasm=binary --loader:.cpp=text --minify --outfile=search.txt && esbuild ui.js --bundle --outfile=app.js"
+    "build": "esbuild worker.js --bundle --loader:.wasm=binary --loader:.cpp=text --minify --outfile=search.txt && esbuild ui.js --bundle --charset=utf8 --outfile=app.js"
   },
   "dependencies": {
     "@noble/curves": "1.9.7",

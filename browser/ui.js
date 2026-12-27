@@ -8,6 +8,7 @@ import workerCode from './search.txt';
 const workerURL=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}));
 import dictionary from '../english.txt';
 import large from '../english-large.txt';
+import ukrainian from '../ukrainian.txt';
 const $ = id => document.getElementById(id);
 const radios=[...document.querySelectorAll('.seg input')];
 const choice=name=>radios.find(x=>x.name===name&&x.checked).value;
@@ -176,6 +177,7 @@ const copy={
   Solana:['1–9 Base58 characters. Excludes 0, O, I and lowercase L.','1–9 символів Base58. Виключено 0, O, I та малу L.'],
   running:['Searching','Пошук триває'],
   stopped:['Stopped','Зупинено'],
+  otherTab:['Stopped: search started in another tab','Зупинено: пошук запущено в іншій вкладці'],
   capped:['500 matches reached','Знайдено 500 гаманців'],
   complete:['All targets found','Усі цілі знайдено'],
   error:['Error','Помилка'],
@@ -472,9 +474,9 @@ let lastMultisig = {key:'',next:1};
 const results = [], workers = [], historyRates = [];
 let start, timer, attempts, previous, last, page=0, pending=false;
 const fmt = n => n.toLocaleString(language);
-// Ukrainian unless the visitor saved a choice of English.
-$('language').value='uk';
-try {if(localStorage.getItem('ton.language')==='en') $('language').value='en'} catch {}
+// English unless the visitor saved a choice of Ukrainian.
+$('language').value='en';
+try {if(localStorage.getItem('ton.language')==='uk') $('language').value='uk'} catch {}
 $('language').onchange=()=>{
   translate();
   try {localStorage.setItem('ton.language',language)} catch {}
@@ -507,7 +509,19 @@ function plot() {
   ctx.fill();
 }
 plot();
+// Ukrainian meanings of the words found at the end of an address.
+let meanings;
+function meaningOf(ending){
+  meanings??=new Map(ukrainian.trim().split('\n').map(line=>line.split('\t')));
+  const word=ending.replace(/^[_-]+|[_-]+$/g,'').toLowerCase();
+  // A plural that has no entry of its own shows the meaning of the singular.
+  return meanings.get(word)||(/[^su]s$/.test(word)&&word.length>3&&meanings.get(word.slice(0,-1)))||'';
+}
 function translateCard(card){
+  const meaning=language==='uk'?meaningOf(card.dataset.ending):'';
+  const note=card.querySelector('.meaning');
+  note.textContent=meaning&&'('+meaning+')';
+  note.title=meaning;
   const reveal=card.querySelector('.reveal');
   const copyButton=card.querySelector('.copy');
   const multisig='multisig' in card.dataset;
@@ -573,7 +587,7 @@ function render() {
       <button class="reveal" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="copy" data-state="copy" aria-live="polite"></button>
     </div>
-    <a target="_blank" rel="noopener noreferrer"><span></span><strong></strong></a>
+    <a target="_blank" rel="noopener noreferrer"><span></span><strong></strong><em class="meaning"></em></a>
     <div class="phrase" hidden></div>`;
     card.querySelector('b').textContent='#'+String(visible[index]+1).padStart(3,'0');
     card.querySelector('.wallet-icon use').setAttribute('href','#logo-'+hit.wallet);
@@ -583,12 +597,16 @@ function render() {
       card.querySelector('.wallet-icon').replaceWith(logo(multisig?'TON':hit.wallet));
       card.querySelector('.match-head span').dataset.network=hit.wallet;
     }
-    card.querySelector('.match-head span').append(display(hit.wallet));
+    const name=document.createElement('span');
+    name.textContent=display(hit.wallet);
+    if(multisig) name.dataset.text='multisig';
+    card.querySelector('.match-head span').append(name);
     const link=card.querySelector('a');
     const explorer=(networks[hit.wallet]||networks.TON).explorer;
     if(explorer) link.href=explorer+hit.address;
     link.firstChild.textContent=hit.address.slice(0,-hit.ending.length);
-    link.lastChild.textContent=hit.ending;
+    link.querySelector('strong').textContent=hit.ending;
+    card.dataset.ending=hit.ending;
     const reveal=card.querySelector('.reveal');
     const phrase=card.querySelector('.phrase');
     reveal.onclick=()=>{
@@ -678,6 +696,15 @@ function stop(error='') {
   render();
 }
 function failed(){stop('failed')}
+// The thread limit covers the whole browser: a search started in one tab stops the others.
+// Their matches stay in place.
+const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('ton.search'):null;
+if(tabs) tabs.onmessage=()=>{
+  if(!workers.length) return;
+  stop();
+  statusKey='otherTab';
+  showStatus();
+};
 $('toggle').onclick=()=>{
   if(workers.length) return stop();
   asked=true;
@@ -705,6 +732,7 @@ $('toggle').onclick=()=>{
   render();
   plot();
   timer=setInterval(update,1000);
+  tabs?.postMessage('start');
   try {
     if(!crypto.subtle) return failed();
     const threads=Number($('threads').value);
@@ -716,8 +744,9 @@ $('toggle').onclick=()=>{
       if(key!==lastMultisig.key) lastMultisig={key,next:1};
       multisig.start=lastMultisig.next;
     }
-    for(let i=0;i<threads+Number(!multisig&&$('gpu').checked);i++){
-      const gpu=i===threads;
+    // The GPU worker checks addresses on a processor core, so it takes one of the chosen threads.
+    const useGpu=!multisig&&$('gpu').checked;
+    const launch=(i,gpu)=>{
       const w=new Worker(workerURL);
       workers.push(w);
       function workerFailed(){
@@ -726,6 +755,7 @@ $('toggle').onclick=()=>{
         workers.splice(workers.indexOf(w),1);
         w.terminate();
         gpuActive=false;
+        launch(i,false);
         showStatus();
       }
       w.onerror=workerFailed;
@@ -733,7 +763,7 @@ $('toggle').onclick=()=>{
         if(!workers.includes(w)) return;
         if(data.error) return workerFailed();
         if(data.engine){
-          if(gpu) gpuActive=true;
+          if(gpu&&threads>1) gpuActive=true;
           else engine=data.engine;
           showStatus();
           return;
@@ -771,7 +801,8 @@ $('toggle').onclick=()=>{
         }
       };
       w.postMessage({gpu,kinds,mode,targets,trackTargets,multisig:multisig&&{...multisig,index:i}});
-    }
+    };
+    for(let i=0;i<threads;i++) launch(i,useGpu&&i===threads-1);
   } catch {failed()}
 };
 // Activator: takes matches from this tab or a saved export and builds the activating transfer.
@@ -878,7 +909,7 @@ const hints={
   source:['english.txt holds common words. ENABLE is a large dictionary with rarer words. Your own TXT is read locally and duplicates count once.', 'english.txt містить поширені слова. ENABLE — великий словник із рідкісними словами. Власний TXT читається на пристрої, повтори рахуються один раз.'],
   minimum:['Minimum length of an entry, excluding a leading _ or -.', 'Найменша довжина запису без початкового _ або -.'],
   prefix:['Puts _ or - before the word in TON addresses only. Other networks search for the word itself.', 'Ставить _ або - перед словом лише в адресах TON. Інші мережі шукають саме слово.'],
-  threads:['More threads may speed up search and increase battery use.', 'Більше потоків може прискорити пошук і збільшити витрати батареї.'],
+  threads:['How many processor threads the search takes, including the one that serves the GPU. Starting a search stops one running in another tab of this site.', 'Скільки потоків процесора займе пошук, разом із тим, що обслуговує відеокарту. Новий пошук зупиняє пошук в іншій вкладці цього сайту.'],
   gpu:['Speeds up search with your graphics card. Turn it off if the device heats up or the screen lags. If the GPU fails, search continues on the CPU.', 'Прискорює пошук відеокартою. Вимкніть, якщо пристрій гріється або екран гальмує. Якщо відеокарта не спрацює, пошук триватиме на процесорі.'],
   eta:['Based on your current speed. A match may come sooner or later.','Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.'],
   run:['Search stops after 500 matches per run or when all list targets are found.','Пошук зупиниться після 500 збігів за запуск або коли знайдено всі цілі списку.'],

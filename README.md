@@ -2,7 +2,7 @@
 
 [Open the live site](https://tarassudo.github.io/ton-vanity-address/) · [Review the published files](https://github.com/TarasSudo/ton-vanity-address/tree/gh-pages)
 
-Generate new TON (W5R1 and WalletTg), Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Zcash, TRON, Solana and EVM addresses with custom endings in a browser. Choose up to ten endings, case matching and the number of workers. The interface supports English and Ukrainian.
+Generate new TON (W5R1 and WalletTg), Bitcoin, Litecoin, Bitcoin Cash, Dogecoin, Zcash, TRON, Solana and EVM addresses with custom endings in a browser. Choose up to ten endings, case matching and the number of workers. The interface supports English (default) and Ukrainian. In Ukrainian, a found word is followed by its translation.
 
 ## Build locally
 
@@ -66,4 +66,4 @@ The **Activator** tab takes a TON match from the search or a saved JSONL. [activ
 
 Network marks are bundled locally from [Web3 Icons](https://web3icons.io/) via @web3icons/core 4.0.62 (MIT).
 
-[english.txt](english.txt) is the [BIP39 word list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). [english-large.txt](english-large.txt) holds the 105,145 words of 3–9 letters from the public domain [ENABLE list](https://github.com/dolph/dictionary/blob/master/enable1.txt). It only supplies search targets and is never used for seed phrases. The inline marks use the [Telegram icon](https://telegram.org/img/website_icon.svg?4) and an adapted [TON icon](https://ton.org/assets/favicon.svg).
+[english.txt](english.txt) is the [BIP39 word list](https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt). [english-large.txt](english-large.txt) holds the 105,145 words of 3–9 letters from the public domain [ENABLE list](https://github.com/dolph/dictionary/blob/master/enable1.txt). It only supplies search targets and is never used for seed phrases. [ukrainian.txt](ukrainian.txt) holds Ukrainian translations. Those of the BIP39 words were written for this project. The rest come from English Wiktionary through [this extract](https://en.wiktionary.org/wiki/User:Matthias_Buchmeier/en-uk-a) of 1 September 2020, reduced to one translation per word, so the file is available under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The inline marks use the [Telegram icon](https://telegram.org/img/website_icon.svg?4) and an adapted [TON icon](https://ton.org/assets/favicon.svg).
