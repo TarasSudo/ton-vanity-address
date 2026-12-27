@@ -49,7 +49,17 @@
 <div class="seg two" role="radiogroup" aria-labelledby="formLabel">
 <label><input type="radio" name="form" value="EQ" checked><span>EQ…</span></label>
 <label><input type="radio" name="form" value="UQ"><span>UQ…</span></label>
-</div></div>
+</div>
+<details class="msig"><summary data-uk="Як працює мультисиг?">How does a multisig work?</summary>
+<ol>
+<li data-uk="Підписанти — це звичайні гаманці. Поріг — скільки з них мають підтвердити, наприклад 3 із 6. Знайдений мультисиг активуйте у вкладці «Активатор».">Signers are ordinary wallets. The threshold is how many must approve, for example 3 of 6. Create and activate the multisig in the Activator tab.</li>
+<li data-uk="На multisig.ton.org один із підписантів тисне «Create new order». Order ID має бути таким, як на сторінці мультисига. Поки заявок нема, сайт підставляє 1, і така заявка повертається.">On multisig.ton.org a signer presses “Create new order”. Set Order ID to the number shown on the multisig page. While there are no orders the site fills in 1, and that bounces.</li>
+<li data-uk="Інші підписанти тиснуть «Approve». Коли поріг набрано, заявка виконується.">The other signers press “Approve”. The order runs once the threshold is reached.</li>
+<li data-uk="До нової заявки додається 0,2 TON. Після виконання залишок (приблизно 0,1978) іде на мультисиг, а не назад автору. Щоб вивести все, ставте суму: баланс + 0,1978.">A new order takes 0.2 TON. After it runs, the rest (about 0.1978) goes to the multisig, not back to the creator. To empty it, send the balance + 0.1978.</li>
+</ol>
+<p class="warn" data-uk="⚠ Не надсилайте на мультисиг цінні NFT чи домени .ton: multisig.ton.org не вміє їх переказувати.">⚠ Do not send valuable NFTs or .ton domains to a multisig: multisig.ton.org cannot transfer them.</p>
+</details>
+</div>
 </div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
 <div class="input"><span id="preview">UQ…</span><textarea id="suffix" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint"></textarea></div>

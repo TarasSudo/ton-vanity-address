@@ -217,3 +217,4 @@ small:empty{display:none}
 .results #keepNote{font-size:12px;margin-top:8px}
 @media(max-width:480px){.results .keep button{padding:0 8px;font-size:12px}.results section,.results{padding-left:14px;padding-right:14px}}
 #activationSteps a{color:#73d6ff}
+.msig{margin:14px 0;font-size:13px;color:#c5d6e6}.msig summary{cursor:pointer;color:#73d6ff;font-size:14px}.msig ol{padding-left:20px;margin:10px 0}.msig li{margin-bottom:6px;line-height:1.45}.msig .warn{color:#f3c875;margin:0}
