@@ -101,17 +101,26 @@ article a:not([href]):after{content:none}
 .grid{align-items:start}
 small:empty{display:none}
 .label{font-weight:600}
-#chain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
-#chain label,.seg label{position:relative;margin:0;cursor:pointer;border:1px solid #2a3b50;background:#0b1421;color:#b7c7da;transition:background .15s,border-color .15s,color .15s}
-#chain label{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:13px;font-size:14px;line-height:1.25;text-align:center}
-#chain .coin{width:28px;height:28px}
-#chain input,.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
-#chain label:hover,.seg label:hover{border-color:#4a6680;color:#eef5ff}
-#chain label:has(:checked),.seg label:has(:checked){background:#143736;border-color:#4bd1b5;color:#8df5df}
-#chain label:has(:checked):after{content:"✓";position:absolute;top:5px;right:9px;font-size:13px;color:#62efd2}
-#chain label:has(:focus-visible),.seg label:has(:focus-visible){outline:2px solid #a6fbea;outline-offset:2px}
-#chain label:has(:disabled),.seg label:has(:disabled){cursor:default}
-#chain label:has(:disabled:not(:checked)),.seg label:has(:disabled:not(:checked)){opacity:.45}
+#chainMenu{position:relative;margin-bottom:18px}
+#chainButton{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;font-weight:400;border:1px solid #32455b;background:#0b1421;color:inherit}
+#chainButton:after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 0;border:solid #b7c7da;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#chainButton[aria-expanded=true]{border-color:#4bd1b5}
+#chainButton[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
+#chainButton:focus-visible{outline:2px solid #a6fbea;outline-offset:2px}
+#chainNames{overflow-wrap:anywhere}
+#chain{position:absolute;z-index:5;top:calc(100% + 6px);left:0;right:0;padding:6px;border:1px solid #32455b;border-radius:11px;background:#101d2d;box-shadow:0 12px 34px #000a}
+#chain[hidden]{display:none}
+#chain label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 10px;border-radius:8px;font-size:15px;font-weight:400;cursor:pointer}
+#chain label:hover{background:#1b3044}
+#chain input{width:18px;height:18px;margin:0;flex:none;accent-color:#5deacb;cursor:inherit}
+#chain input:focus-visible{outline:2px solid #a6fbea;outline-offset:2px}
+.seg label{position:relative;margin:0;cursor:pointer;border:1px solid #2a3b50;background:#0b1421;color:#b7c7da;transition:background .15s,border-color .15s,color .15s}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+.seg label:hover{border-color:#4a6680;color:#eef5ff}
+.seg label:has(:checked){background:#143736;border-color:#4bd1b5;color:#8df5df}
+.seg label:has(:focus-visible){outline:2px solid #a6fbea;outline-offset:2px}
+.seg label:has(:disabled){cursor:default}
+.seg label:has(:disabled:not(:checked)){opacity:.45}
 #group{margin:-6px 0 18px}
 .seg{display:grid;gap:6px;margin-bottom:18px}
 .seg.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -136,8 +145,8 @@ small:empty{display:none}
 .row .hint-wrap{margin:0;color:#a0b1c7}
 .input textarea,.seg b{font-family:Consolas,Menlo,monospace}
 #error:not(:empty){margin-top:12px}
-@media(max-width:420px){#chain{gap:6px}#chain label{font-size:13px}#hint{font-size:12px}.seg b{font-size:14px}}
-@media(prefers-reduced-motion:reduce){#chain label,.seg label{transition:none}}
+@media(max-width:420px){#hint{font-size:12px}.seg b{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.seg label{transition:none}}
 .coins{display:inline-flex;gap:4px;flex-shrink:0}
 .coins .coin,#group summary .coin{width:18px;height:18px}
 #group summary .coin{margin-left:7px}

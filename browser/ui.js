@@ -32,7 +32,20 @@ for(const name of groups){
   label.append(box,logo(name),title);
   $('chain').append(label);
 }
-controls.push(...checks,$('source'),$('file'),$('fix'));
+const chainButton=$('chainButton');
+function openChains(open){
+  $('chain').hidden=!open;
+  chainButton.setAttribute('aria-expanded',String(open));
+}
+chainButton.onclick=()=>openChains($('chain').hidden);
+document.addEventListener('pointerdown',e=>{if(!$('chainMenu').contains(e.target)) openChains(false)});
+$('chainMenu').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('chainMenu').contains(e.relatedTarget)) openChains(false)});
+$('chainMenu').addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||$('chain').hidden) return;
+  openChains(false);
+  chainButton.focus();
+});
+controls.push(chainButton,...checks,$('source'),$('file'),$('fix'));
 $('group').querySelector('summary').append(logo('Ethereum'));
 for(const name of evm){
   const item=document.createElement('span');
@@ -145,6 +158,7 @@ const copy={
   noWallets:['No TON matches yet','Збігів TON ще немає'],
   chooseWallet:['Choose a wallet','Виберіть гаманець'],
   loaded:['TON wallets loaded','Завантажено гаманців TON'],
+  pickChain:['Choose a blockchain','Виберіть блокчейн'],
   otherRows:['Other networks need no activation. Skipped:','Іншим мережам активація не потрібна. Пропущено:'],
   badRows:['No wallets found in this file.','У файлі не знайдено гаманців.'],
   checking:['Checking the address…','Звіряю адресу…'],
@@ -398,6 +412,7 @@ function fit(unique,letters,mode){
 function configure(){
   $('runCount').textContent='0';
   const selected=selection();
+  $('chainNames').textContent=selected.map(display).join(', ')||tr('pickChain');
   const wallet=choice('wallet');
   $('group').hidden=!selected.includes('Ethereum');
   $('walletOptions').hidden=!selected.includes('TON');
@@ -511,11 +526,27 @@ function plot() {
 plot();
 // Ukrainian meanings of the words found at the end of an address.
 let meanings;
+let known;
+// The word itself, then the forms it may come from: plurals, -ed and -ing.
+function* baseForms(word){
+  yield word;
+  if(/[^su]s$/.test(word)) yield word.slice(0,-1);
+  if(/ies$/.test(word)) yield word.slice(0,-3)+'y';
+  if(/es$/.test(word)) yield word.slice(0,-2);
+  const stem=word.match(/^(.{2,})(?:ed|ing)$/)?.[1];
+  if(!stem) return;
+  if(/([^aeiou])\1$/.test(stem)){yield stem;yield stem.slice(0,-1);return}
+  yield stem+'e';
+  yield stem;
+  if(/ied$/.test(word)) yield word.slice(0,-3)+'y';
+}
 function meaningOf(ending){
   meanings??=new Map(ukrainian.trim().split('\n').map(line=>line.split('\t')));
   const word=ending.replace(/^[_-]+|[_-]+$/g,'').toLowerCase();
-  // A plural that has no entry of its own shows the meaning of the singular.
-  return meanings.get(word)||(/[^su]s$/.test(word)&&word.length>3&&meanings.get(word.slice(0,-1)))||'';
+  for(const form of baseForms(word)) if(form.length>1&&meanings.has(form)) return meanings.get(form);
+  // Say so for a dictionary word without a translation. Other endings are not words.
+  known??=new Set([...lists.builtin,...lists.large].map(x=>x.toLowerCase()));
+  return known.has(word)?'без перекладу':'';
 }
 function translateCard(card){
   const meaning=language==='uk'?meaningOf(card.dataset.ending):'';

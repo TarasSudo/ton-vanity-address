@@ -24,8 +24,9 @@
 <p data-view="search" data-uk="Виберіть мережі й закінчення. Пошук відбувається у вашому браузері.">Choose one or more networks and an ending. Search runs in your browser.</p>
 <div class="grid" data-view="search">
 <section>
-<span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейни">Blockchains</span>
-<div id="chain" role="group" aria-labelledby="chainLabel"></div>
+<span class="label" id="chainLabel" data-hint="chain" data-uk="Блокчейн">Blockchain</span>
+<div id="chainMenu"><button id="chainButton" type="button" aria-expanded="false" aria-controls="chain" aria-labelledby="chainLabel chainNames"><span id="chainNames">TON</span></button>
+<div id="chain" role="group" aria-labelledby="chainLabel" hidden></div></div>
 <details id="group" hidden><summary><span data-uk="Які 11 мереж входять в EVM?">Which 11 networks are in EVM?</span></summary>
 <p data-uk="Спільна адреса 0x для всіх цих мереж. Один збіг, окремі баланси.">One 0x address works across these networks. Each match counts once. Balances are separate.</p>
 <div id="members"></div></details>
