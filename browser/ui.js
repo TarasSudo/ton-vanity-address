@@ -412,7 +412,12 @@ function fit(unique,letters,mode){
 function configure(){
   $('runCount').textContent='0';
   const selected=selection();
-  $('chainNames').textContent=selected.map(display).join(', ')||tr('pickChain');
+  $('chainNames').replaceChildren(...selected.flatMap((name,i)=>{
+    const item=document.createElement('span');
+    item.append(logo(name),display(name)+(i<selected.length-1?',':''));
+    return i?[' ',item]:[item];
+  }));
+  if(!selected.length) $('chainNames').textContent=tr('pickChain');
   const wallet=choice('wallet');
   $('group').hidden=!selected.includes('Ethereum');
   $('walletOptions').hidden=!selected.includes('TON');

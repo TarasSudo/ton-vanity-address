@@ -107,7 +107,8 @@ small:empty{display:none}
 #chainButton[aria-expanded=true]{border-color:#4bd1b5}
 #chainButton[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
 #chainButton:focus-visible{outline:2px solid #a6fbea;outline-offset:2px}
-#chainNames{overflow-wrap:anywhere}
+#chainNames{display:flex;flex-wrap:wrap;gap:6px 10px}
+#chainNames span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #chain{position:absolute;z-index:5;top:calc(100% + 6px);left:0;right:0;padding:6px;border:1px solid #32455b;border-radius:11px;background:#101d2d;box-shadow:0 12px 34px #000a}
 #chain[hidden]{display:none}
 #chain label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 10px;border-radius:8px;font-size:15px;font-weight:400;cursor:pointer}
