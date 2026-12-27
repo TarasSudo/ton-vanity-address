@@ -216,3 +216,4 @@ small:empty{display:none}
 .results .keep .hint-wrap{order:1;margin:0;gap:6px}
 .results #keepNote{font-size:12px;margin-top:8px}
 @media(max-width:480px){.results .keep button{padding:0 8px;font-size:12px}.results section,.results{padding-left:14px;padding-right:14px}}
+#activationSteps a{color:#73d6ff}

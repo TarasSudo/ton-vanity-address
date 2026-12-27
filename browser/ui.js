@@ -1045,6 +1045,11 @@ function showActivationInfo(){
   $('activationSteps').replaceChildren(...[1,2,3,4,5].map(n=>{
     const item=document.createElement('li');
     item.textContent=tr('step'+n).replace('#',n===3?chosen.threshold+' / '+chosen.signers?.length:chosen.firstOrderId);
+    const [before,after]=item.textContent.split('multisig.ton.org');
+    if(after!==undefined){
+      const link=Object.assign(document.createElement('a'),{href:'https://multisig.ton.org/',target:'_blank',rel:'noopener noreferrer',textContent:'multisig.ton.org'});
+      item.replaceChildren(before,link,after);
+    }
     return item;
   }));
 }
