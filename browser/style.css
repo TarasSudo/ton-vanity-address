@@ -189,7 +189,8 @@ small:empty{display:none}
 .action:not([href]){opacity:.5}
 .actions button{background:#1b3541;color:#67efd5}
 #activationExplorer{color:#73d6ff;font-size:14px}
-.results .activate{margin-top:10px;padding:8px 14px}
+.results .match-head .activate{width:36px;padding:0;background:#203044;color:#67efd5}
+@media(max-width:390px){.results .match-head .activate{width:30px}}
 .meaning{font:14px/1.6 system-ui,sans-serif;color:#a0b1c7;margin-left:8px;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meaning:empty{display:none}
 @media(max-width:420px){.seg.boxes{grid-template-columns:repeat(3,auto)}.seg.boxes label{font-size:13px;gap:5px;padding:10px 6px}.seg.boxes input{width:15px;height:15px}}
@@ -210,3 +211,8 @@ small:empty{display:none}
 #findBox.open #findButton{background:#143736}
 @keyframes find-open{from{width:38px;opacity:0}}
 @media(prefers-reduced-motion:reduce){#find{animation:none}}
+.results .keep{gap:6px;align-items:center;margin-top:10px}
+.results .keep button{height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.results .keep .hint-wrap{order:1;margin:0;gap:6px}
+.results #keepNote{font-size:12px;margin-top:8px}
+@media(max-width:480px){.results .keep button{padding:0 8px;font-size:12px}.results section,.results{padding-left:14px;padding-right:14px}}

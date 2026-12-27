@@ -21,7 +21,7 @@ Open http://127.0.0.1:8000/ in a modern browser. The static site consists of ind
 ## Review the data flow
 
 - [worker.js](browser/worker.js) generates independent random entropy with crypto.getRandomValues, derives keys, checks addresses and returns matches to the tab via postMessage. [batch.cpp](browser/batch.cpp) builds [seeds.cpp](seeds.cpp) for WebAssembly. Each worker checks the accelerated derivation against Web Crypto on startup.
-- [ui.js](browser/ui.js) keeps matches in memory. The language preference goes into localStorage. **Keep in this browser** also stores matches there, with plaintext phrases, until **Delete saved wallets** is pressed. Nothing goes into cookies, and other pages on the same origin can read localStorage. Copying places the full phrase on your device clipboard. Export creates a local plaintext JSONL file containing all matches and phrases.
+- [ui.js](browser/ui.js) keeps matches in memory. The language and the last search settings (no phrases) go into localStorage. **Keep in this browser** also stores matches there, with plaintext phrases, until **Delete saved wallets** is pressed. Nothing goes into cookies, and other pages on the same origin can read localStorage. Copying places the full phrase on your device clipboard. Export creates a local plaintext JSONL file containing all matches and phrases.
 - Opening a block explorer link discloses the public address to that explorer. The search itself requires no blockchain API, analytics or remote service.
 - [index.html](browser/index.html) restricts page connections with a Content Security Policy. Review the worker code and dependencies too. A page policy alone cannot establish the behavior of separately loaded workers.
 

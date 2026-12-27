@@ -176,15 +176,14 @@ const copy={
   copyLink:['Copy deploy link','Копіювати посилання'],
   showState:['Show signers and deployment','Показати підписантів і розгортання'],
   hideState:['Hide signers and deployment','Сховати підписантів і розгортання'],
-  keep:['Keep in this browser (cookie)','Зберігати в браузері (cookie)'],
-  keepOn:['✓ Kept in this browser (cookie)','✓ Зберігається в браузері (cookie)'],
-  keepNote:['Recovery phrases are stored as plain text, so do not use this on a shared computer. Browser data can be cleared: keep a JSONL copy too. Saved wallets:',
-    'Фрази зберігаються відкритим текстом, тому не вмикайте це на спільному комп’ютері. Дані браузера можуть бути стерті: майте й копію JSONL. Збережено гаманців:'],
+  keep:['Keep (cookie)','Зберігати (cookie)'],
+  keepOn:['✓ Kept (cookie)','✓ Зберігається (cookie)'],
+  keepNote:['Seed phrases are not encrypted, keep a JSONL copy','Seed-фрази не зашифровані, тримайте копію в JSONL'],
+  savedCount:['Saved:','Збережено:'],
+  tabNote:['Matches disappear on reload','Збіги зникнуть після оновлення сторінки'],
   keepFailed:['The browser could not save all wallets: its storage is full or blocked. Save the JSONL now.','Браузер не зміг зберегти всі гаманці: сховище заповнене або заблоковане. Збережіть JSONL зараз.'],
   forgetAsk:['Delete all wallets saved in this browser (#)? This cannot be undone. Without a JSONL copy you lose their recovery phrases. Matches on this page stay until you reload it.',
     'Видалити всі гаманці, збережені в цьому браузері (#)? Скасувати це неможливо. Без копії JSONL ви втратите їхні фрази. Збіги на сторінці залишаться до її оновлення.'],
-  notesTab:['Matches stay in this tab until you reload or close it.','Результати зберігаються у вкладці до її закриття або оновлення.'],
-  notesKept:['Matches are saved in this browser and return after a reload.','Результати зберігаються в цьому браузері й повертаються після оновлення сторінки.'],
   findCount:['Matches found:','Знайдено збігів:'],
   findOpen:['Search by ending','Пошук за закінченням'],
   findClose:['Close search','Закрити пошук'],
@@ -494,6 +493,7 @@ function configure(){
     }
   }
   if(!errorKey&&!kinds.length) errorKey='empty';
+  saveSettings();
   showError();
   progress();
 }
@@ -518,6 +518,33 @@ let lastMultisig = {key:'',next:1};
 const results = [], workers = [], historyRates = [];
 let start, timer, attempts, previous, last, page=0, pending=false;
 const fmt = n => n.toLocaleString(language);
+// The search form comes back as it was last used. It holds no phrases or keys.
+const settingsKey='ton.settings';
+const boxes=()=>[...checks,...radios];
+function saveSettings(){
+  try {localStorage.setItem(settingsKey,JSON.stringify({
+    on:boxes().filter(x=>x.checked).map(x=>x.name+':'+x.value),
+    text:Object.fromEntries(['suffix','signers','threshold','threads','minimum','source'].map(id=>[id,$(id).value])),
+    gpu:$('gpu').checked,useDictionary,autoFix}))} catch {}
+}
+function restoreSettings(){
+  try {
+    const saved=JSON.parse(localStorage.getItem(settingsKey));
+    if(!saved) return;
+    for(const box of boxes()) box.checked=saved.on.includes(box.name+':'+box.value);
+    // A radio group with nothing checked would break the form, so fall back to its default.
+    for(const box of radios) if(box.type==='radio'&&!radios.some(x=>x.name===box.name&&x.checked)) radios.find(x=>x.name===box.name&&x.defaultChecked).checked=true;
+    // A custom word file cannot be read again, so its choice is not restored.
+    if(saved.text.source==='custom') saved.text.source='builtin';
+    for(const [id,value] of Object.entries(saved.text)) if(typeof value==='string') $(id).value=value;
+    if(!$('source').value) $('source').value='builtin';
+    if(!$('minimum').value) $('minimum').value='3';
+    $('gpu').checked=saved.gpu!==false;
+    useDictionary=saved.useDictionary===true;
+    autoFix=saved.autoFix===true;
+    $('threads').oninput();
+  } catch {}
+}
 // English unless the visitor saved a choice of Ukrainian.
 $('language').value='en';
 try {if(localStorage.getItem('ton.language')==='uk') $('language').value='uk'} catch {}
@@ -525,6 +552,9 @@ $('language').onchange=()=>{
   translate();
   try {localStorage.setItem('ton.language',language)} catch {}
 };
+restoreSettings();
+$('threads').addEventListener('input',saveSettings);
+$('gpu').addEventListener('change',saveSettings);
 configure();
 $('toggle').disabled=false;
 // Offer the GPU only where a hardware adapter exists. Elsewhere the search runs on the CPU.
@@ -590,11 +620,14 @@ function translateCard(card){
   reveal.setAttribute('aria-label',label);
   copyButton.textContent=tr(multisig&&copyButton.dataset.state==='copy'?'copyLink':copyButton.dataset.state);
   for(const part of card.querySelectorAll('[data-text]')) part.textContent=tr(part.dataset.text);
+  const activate=card.querySelector('.activate');
+  if(activate){activate.title=tr('activate');activate.setAttribute('aria-label',tr('activate'))}
   if(card.querySelector('a').hasAttribute('href')) card.querySelector('a').title=tr('open');
 }
 function renderTabs(){
   $('emptyNote').hidden=results.length>0;
-  $('resultNote').hidden=$('resultTabs').hidden=!results.length;
+  showStore();
+  $('resultTabs').hidden=!results.length;
   const totals=new Map([['all',results.length]]);
   for(const hit of results){
     const name=groupOf(hit.wallet);
@@ -717,9 +750,9 @@ function render() {
     if(activatable.includes(hit.wallet)){
       const button=document.createElement('button');
       button.className='activate';
-      button.dataset.text='activate';
+      button.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>';
       button.onclick=()=>{showView('activator');chooseWallet(hit)};
-      card.append(button);
+      card.querySelector('.copy').before(button);
     }
     translateCard(card);
     $('list').append(card);
@@ -773,10 +806,10 @@ function showStore(){
   $('keep').textContent=tr(keeping?'keepOn':'keep');
   $('keep').disabled=keeping;
   $('forget').hidden=!keeping&&!storedCount;
-  $('keepNote').hidden=!keeping&&!storedCount&&!storeError;
-  $('keepNote').textContent=storeError?tr('keepFailed'):tr('keepNote')+' '+fmt(storedCount)+'.';
+  const saved=keeping||storedCount;
+  $('keepNote').hidden=!saved&&!storeError&&!results.length;
+  $('keepNote').textContent=storeError?tr('keepFailed'):saved?tr('savedCount')+' '+fmt(storedCount)+' · '+tr('keepNote'):tr('tabNote');
   $('keepNote').classList.toggle('failed',storeError);
-  $('resultNote').firstElementChild.textContent=tr(keeping&&!storeError?'notesKept':'notesTab');
 }
 function store(){
   if(!keeping||storedUpTo===results.length) return;
@@ -1075,7 +1108,7 @@ $('copyActivation').onclick=async()=>{
 };
 const hints={
   chain:['Check multiple networks to test the same phrase on each. EVM counts once.','Виберіть кілька мереж для перевірки однієї фрази. EVM рахується один раз.'],
-  wallet:['Telegram uses WalletTg with 12 + 12 words, activated in the Activator tab. W5R1 uses 12 words. Select both to check each phrase in both formats. Multisig is a shared wallet: several people approve each transfer. It is searched separately from the other types.', 'Telegram використовує WalletTg з 12 + 12 словами, його активує вкладка «Активатор». W5R1 використовує 12 слів. Виберіть обидва, щоб перевіряти кожну фразу у двох форматах. Мультисиг — спільний гаманець, де переказ підтверджують кілька людей. Його шукають окремо від інших типів.'],
+  wallet:['Telegram: 12 + 12 words, activated in the Activator tab. W5R1: 12 words. Multisig: several people approve each transfer, searched on its own.','Телеграм: 12 + 12 слів, активація у вкладці «Активатор». W5R1: 12 слів. Мультисиг: переказ підтверджують кілька людей, шукається окремо.'],
   form:['Two spellings of one account with different endings. Explorers and multisig.ton.org show contracts as EQ.','Два записи одного рахунку з різними закінченнями. Оглядачі та multisig.ton.org показують контракти як EQ.'],
   suffix:['Enter one ending for continuous search, or up to ten for one match per target. Separate them with commas, spaces or new lines.', 'Одне закінчення запускає безперервний пошук, список до десяти дає по збігу на ціль. Розділяйте їх комами, пробілами або новими рядками.'],
   mode:['As entered matches exactly. Any case includes mixed letters. Lowercase or uppercase accepts both solid variants.','Точний режим враховує регістр. Будь-який допускає змішані літери. Малі або великі приймає обидва однорідні варіанти.'],
@@ -1087,7 +1120,7 @@ const hints={
   eta:['Based on your current speed. A match may come sooner or later.','Оцінка за поточною швидкістю. Збіг може з’явитися раніше або пізніше.'],
   run:['Search stops after 500 matches per run or when all list targets are found.','Пошук зупиниться після 500 збігів за запуск або коли знайдено всі цілі списку.'],
   tabs:['Search your own list or the English word list.','Шукайте за власним списком або англійським словником.'],
-  save:['Download all matches in this tab, including plaintext recovery phrases.', 'Завантажує всі збіги вкладки разом із відкритими фразами відновлення.']
+  save:['Save JSONL downloads all matches with plaintext recovery phrases. Keeping them in the browser also stores the phrases as plain text: do not use it on a shared computer, and keep a JSONL copy because browser data can be cleared. Addresses marked ↗ open in a public explorer, which receives the address. History may be empty before activation.', '«Зберегти JSONL» завантажує всі збіги разом із відкритими фразами. Збереження в браузері теж тримає фрази відкритим текстом: не вмикайте його на спільному комп’ютері й майте копію JSONL, бо дані браузера можуть бути стерті. Адреси зі стрілкою ↗ відкриваються в оглядачі, і він отримує адресу. До активації історія може бути порожньою.']
 };
 const tip=document.createElement('div');
 tip.className='tip';
