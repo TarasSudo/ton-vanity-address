@@ -49,7 +49,17 @@
 <div class="seg two" role="radiogroup" aria-labelledby="formLabel">
 <label><input type="radio" name="form" value="EQ" checked><span>EQ…</span></label>
 <label><input type="radio" name="form" value="UQ"><span>UQ…</span></label>
-</div></div>
+</div>
+<details class="msig"><summary data-uk="Як працює мультисиг?">How does a multisig work?</summary>
+<ol>
+<li data-uk="Підписанти — це звичайні гаманці. Поріг — скільки з них мають підтвердити, наприклад 3 із 6. Знайдений мультисиг активуйте у вкладці «Активатор».">Signers are ordinary wallets. The threshold is how many must approve, for example 3 of 6. Create and activate the multisig in the Activator tab.</li>
+<li data-uk="На multisig.ton.org один із підписантів тисне «Create new order». Order ID має бути таким, як на сторінці мультисига. Поки заявок нема, сайт підставляє 1, і така заявка повертається.">On multisig.ton.org a signer presses “Create new order”. Set Order ID to the number shown on the multisig page. While there are no orders the site fills in 1, and that bounces.</li>
+<li data-uk="Інші підписанти тиснуть «Approve». Коли поріг набрано, заявка виконується.">The other signers press “Approve”. The order runs once the threshold is reached.</li>
+<li data-uk="До нової заявки додається 0,2 TON. Після виконання залишок (приблизно 0,1978) іде на мультисиг, а не назад автору. Щоб вивести все, ставте суму: баланс + 0,1978.">A new order takes 0.2 TON. After it runs, the rest (about 0.1978) goes to the multisig, not back to the creator. To empty it, send the balance + 0.1978.</li>
+</ol>
+<p class="warn" data-uk="⚠ Не надсилайте на мультисиг цінні NFT чи домени .ton: multisig.ton.org не вміє їх переказувати.">⚠ Do not send valuable NFTs or .ton domains to a multisig: multisig.ton.org cannot transfer them.</p>
+</details>
+</div>
 </div><div class="tabs" id="tabs" hidden><button id="single" aria-pressed="true" data-uk="Закінчення">Custom ending</button><button id="dictionary" aria-pressed="false" data-uk="Список слів">Word list</button></div>
 <div id="manual"><label for="suffix" data-uk="Закінчення адреси · до 10">Address endings · up to 10</label>
 <div class="input"><span id="preview">UQ…</span><textarea id="suffix" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hint"></textarea></div>
@@ -99,14 +109,14 @@
 <p data-uk="Активатор створює посилання для іншого вашого гаманця, у якому вже є TON. Ви підтверджуєте переказ там, і знайдений гаманець з’являється в мережі. Фрази не залишають ваш браузер.">The activator builds a link for another wallet of yours that already holds TON. You approve the transfer there and the found wallet appears on the network. Phrases stay in your browser.</p>
 <label for="wallets" data-uk="Знайдений гаманець">Found wallet</label>
 <select id="wallets"></select>
-<label for="rows" data-uk="Або відкрийте збережений JSONL">Or open a saved JSONL</label>
-<input id="rows" type="file" accept=".jsonl,.ndjson,.json,.txt">
-<small id="rowsNote" role="status"></small>
 <div id="activation" hidden>
 <code id="activationAddress"></code>
 <div id="activationCheck" role="status"></div>
 <div id="activationReady">
 <p id="activationInfo"></p>
+<ol id="activationSteps" hidden></ol>
+<label for="sender" data-uk="Гаманець для переказу">Wallet to pay from</label>
+<select id="sender"><option value="tonkeeper://">Tonkeeper</option><option value="mtw://">MyTonWallet</option><option value="ton://" data-uk="Інший гаманець" selected>Other wallet</option></select>
 <label for="deposit" data-uk="Сума переказу, TON">Transfer amount, TON</label>
 <div class="threshold"><input id="deposit" type="text" inputmode="decimal" value="0.1" autocomplete="off"><span data-uk="Залишок після комісії лишається на цьому гаманці.">What is left after fees stays on this wallet.</span></div>
 <div id="depositError" role="alert"></div>
@@ -125,7 +135,7 @@
 <h3 data-uk="Чому адреси 0x однакові?">Why do networks share a 0x address?</h3>
 <p data-uk="Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain та Optimism використовують ту саму адресу для одного ключа. Баланси та комісії окремі. Кожен запуск створює нові фрази. Для Bitcoin і Litecoin обрано Taproot, для Zcash — прозору t1, для Bitcoin Cash — CashAddr. Перевірте підтримку в застосунку.">Ethereum, HyperEVM, BNB Smart Chain, Base, Arc, Robinhood, Monad, Arbitrum, Polygon, Avalanche C-Chain and Optimism share the same address for a given key. Balances and fees are separate. Each run creates fresh phrases. Check wallet support for Bitcoin and Litecoin Taproot, Zcash transparent t1 and Bitcoin Cash CashAddr.</p>
 <h3 data-uk="Де зберігаються seed-фрази?">Where are seed phrases stored?</h3>
-<p data-uk="Браузер генерує фрази на вашому пристрої. Сайт тримає результати в пам’яті вкладки й не надсилає фрази на сервер. Автоматично зберігається лише вибір мови. Кнопка «Зберігати в браузері» записує знайдені гаманці разом із фразами відкритим текстом у сховище браузера (localStorage), а не в cookie: cookie надсилалися б на сервер. Їх можуть прочитати розширення браузера та інші сторінки цього ж домену. «Видалити збережені» стирає їх. Експорт записує фрази відкритим текстом у JSONL, а копіювання додає їх у буфер обміну.">Your browser generates phrases on your device. This site keeps results in tab memory and sends no seed phrases to the server. Only the language preference is saved automatically. “Keep in this browser” writes found wallets with their phrases as plain text to browser storage (localStorage), not to cookies, which would be sent to the server. Browser extensions and other pages on this domain can read them. “Delete saved wallets” erases them. Export writes plaintext phrases to JSONL and copying puts them on your clipboard.</p>
+<p data-uk="Браузер генерує фрази на вашому пристрої. Сайт тримає результати в пам’яті вкладки й не надсилає фрази на сервер. Автоматично зберігаються лише мова й налаштування пошуку (закінчення, мережі, адреси підписантів), без фраз. Кнопка «Зберігати» записує знайдені гаманці разом із фразами відкритим текстом у сховище браузера (localStorage), а не в cookie: cookie надсилалися б на сервер. Їх можуть прочитати розширення браузера та інші сторінки цього ж домену. «Видалити» стирає їх. Експорт записує фрази відкритим текстом у JSONL, а копіювання додає їх у буфер обміну.">Your browser generates phrases on your device. This site keeps results in tab memory and sends no seed phrases to the server. Only the language and search settings (endings, networks, signer addresses) are saved automatically, never phrases. “Keep” writes found wallets with their phrases as plain text to browser storage (localStorage), not to cookies, which would be sent to the server. Browser extensions and other pages on this domain can read them. “Delete” erases them. Export writes plaintext phrases to JSONL and copying puts them on your clipboard.</p>
 <h3 data-uk="Для власної впевненості підбір гаманця можна робити офлайн">For peace of mind, you can search for a wallet address offline</h3>
 <p data-uk="Спочатку завантажте сторінку й дочекайтеся статусу «Готово».">First, load the page and wait for Ready.</p>
 <ol>
@@ -137,12 +147,13 @@
 <h3 data-uk="Як перевірити код?">How can I check the code?</h3>
 <p data-uk="Відкрийте вкладку Network у засобах розробника й запустіть пошук. Можна зібрати сайт із GitHub або попросити ШІ перевірити код і залежності на передачу чи збереження ключів. Давайте ШІ лише публічний код. Висновок ШІ не гарантує безпеки. Посилання на оглядач відкриває публічну адресу на сторонньому сайті.">Open the Network panel in developer tools and start a search. You can build from GitHub or ask AI to review the code and dependencies for key storage or transmission. Share only public code with AI. An AI review cannot guarantee security. Explorer links disclose the public address to a third party.</p>
 </details>
-<section class="results" data-view="search"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button></div>
-<div class="keep"><button id="keep" type="button"></button><button id="forget" type="button" hidden data-uk="Видалити збережені (cookie)">Delete saved wallets (cookie)</button></div>
+<section class="results" data-view="search"><div class="row"><h2><span data-uk="Збіги">Matches</span> · <span id="count">0</span></h2></div>
+<div class="keep"><button disabled id="save" data-uk="↓　Зберегти JSONL">↓　Save JSONL</button><button id="keep" type="button"></button><button id="forget" type="button" hidden data-uk="Видалити (cookie)">Delete (cookie)</button></div>
 <p id="keepNote" hidden role="status"></p>
 <p id="emptyNote" data-uk="Тут з’являться знайдені гаманці.">Matching wallets will appear here.</p>
-<p id="resultNote" hidden><span></span> <span data-uk="Адреси зі стрілкою відкриваються в оглядачі. Оглядач отримає публічну адресу. До активації історія може бути порожньою.">Addresses marked ↗ open in a public explorer and share the address with it. Transaction history may be empty before activation.</span></p>
-<div id="resultTabs"></div><div id="list"></div>
+<div class="filterbar"><div id="resultTabs"></div>
+<div id="findBox" hidden><span id="findCount" role="status"></span><input id="find" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" hidden><button id="findButton" type="button" aria-expanded="false" aria-controls="find"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></div></div>
+<div id="list"></div>
 <div class="row" id="pages" hidden><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
 </section>
 </main></html>
