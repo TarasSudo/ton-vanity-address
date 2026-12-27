@@ -193,3 +193,6 @@ small:empty{display:none}
 .meaning{font:14px/1.6 system-ui,sans-serif;color:#a0b1c7;margin-left:8px;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meaning:empty{display:none}
 @media(max-width:420px){.seg.boxes{grid-template-columns:repeat(3,auto)}.seg.boxes label{font-size:13px;gap:5px;padding:10px 6px}.seg.boxes input{width:15px;height:15px}}
+.keep{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.results #forget{background:#3a2229;color:#ffac99}
+.results #keepNote{color:#ffcc8a}.results #keepNote.failed{color:#ffac99}

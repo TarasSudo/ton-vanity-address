@@ -2797,6 +2797,19 @@
     copyLink: ["Copy deploy link", "Копіювати посилання"],
     showState: ["Show signers and deployment", "Показати підписантів і розгортання"],
     hideState: ["Hide signers and deployment", "Сховати підписантів і розгортання"],
+    keep: ["Keep in this browser", "Зберігати в браузері"],
+    keepOn: ["✓ Kept in this browser", "✓ Зберігається в браузері"],
+    keepNote: [
+      "Recovery phrases are stored as plain text, so do not use this on a shared computer. Browser data can be cleared: keep a JSONL copy too. Saved wallets:",
+      "Фрази зберігаються відкритим текстом, тому не вмикайте це на спільному комп’ютері. Дані браузера можуть бути стерті: майте й копію JSONL. Збережено гаманців:"
+    ],
+    keepFailed: ["The browser could not save all wallets: its storage is full or blocked. Save the JSONL now.", "Браузер не зміг зберегти всі гаманці: сховище заповнене або заблоковане. Збережіть JSONL зараз."],
+    forgetAsk: [
+      "Delete all wallets saved in this browser (#)? This cannot be undone. Without a JSONL copy you lose their recovery phrases. Matches on this page stay until you reload it.",
+      "Видалити всі гаманці, збережені в цьому браузері (#)? Скасувати це неможливо. Без копії JSONL ви втратите їхні фрази. Збіги на сторінці залишаться до її оновлення."
+    ],
+    notesTab: ["Matches stay in this tab until you reload or close it.", "Результати зберігаються у вкладці до її закриття або оновлення."],
+    notesKept: ["Matches are saved in this browser and return after a reload.", "Результати зберігаються в цьому браузері й повертаються після оновлення сторінки."],
     chooseType: ["Choose at least one wallet type.", "Виберіть хоча б один тип гаманця."],
     choose: ["Choose at least one network.", "Виберіть хоча б одну мережу."],
     file: ["Choose a TXT file.", "Виберіть файл TXT."],
@@ -2929,6 +2942,7 @@
     for (const card of $("list").children) translateCard(card);
     renderTabs();
     renderActivation();
+    showStore();
     showStatus();
     $("count").textContent = fmt(results.length);
     $("total").textContent = fmt(attempts || 0);
@@ -3370,6 +3384,87 @@
     page++;
     render();
   };
+  var walletKey = "ton.wallet.";
+  var keepKey = "ton.keep";
+  var keeping = false;
+  var storeError = false;
+  var storedCount = 0;
+  var storedUpTo = 0;
+  var storedKeys = () => Object.keys(localStorage).filter((key) => key.startsWith(walletKey));
+  function readStore() {
+    const saved = [];
+    for (const key of storedKeys()) try {
+      const { time, row } = JSON.parse(localStorage.getItem(key));
+      if ([row.address, row.ending, row.wallet].every((x) => typeof x === "string") && row.address.endsWith(row.ending) && (row.wallet === "Multisig" ? Array.isArray(row.signers) && typeof row.deployLink === "string" : typeof row.phrase === "string")) saved.push({ time, row });
+    } catch {
+    }
+    return saved.sort((a, b) => a.time - b.time).map((x) => x.row);
+  }
+  function showStore() {
+    try {
+      storedCount = storedKeys().length;
+    } catch {
+    }
+    $("keep").textContent = tr(keeping ? "keepOn" : "keep");
+    $("keep").disabled = keeping;
+    $("forget").hidden = !keeping && !storedCount;
+    $("keepNote").hidden = !keeping && !storedCount && !storeError;
+    $("keepNote").textContent = storeError ? tr("keepFailed") : tr("keepNote") + " " + fmt(storedCount) + ".";
+    $("keepNote").classList.toggle("failed", storeError);
+    $("resultNote").firstElementChild.textContent = tr(keeping && !storeError ? "notesKept" : "notesTab");
+  }
+  function store() {
+    if (!keeping || storedUpTo === results.length) return;
+    try {
+      if (localStorage.getItem(keepKey) !== "1") return forgotten();
+      for (; storedUpTo < results.length; storedUpTo++) {
+        const row = results[storedUpTo], key = walletKey + row.address;
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ time: Date.now() + storedUpTo / 1e6, row }));
+      }
+      storeError = false;
+    } catch {
+      storeError = true;
+    }
+    showStore();
+  }
+  function startKeeping() {
+    keeping = true;
+    storedUpTo = 0;
+    store();
+    showStore();
+  }
+  $("keep").onclick = () => {
+    try {
+      localStorage.setItem(keepKey, "1");
+    } catch {
+      storeError = true;
+      return showStore();
+    }
+    startKeeping();
+  };
+  $("forget").onclick = () => {
+    if (!confirm(tr("forgetAsk").replace("#", fmt(storedCount)))) return;
+    try {
+      localStorage.removeItem(keepKey);
+      for (const key of storedKeys()) localStorage.removeItem(key);
+    } catch {
+    }
+    forgotten();
+  };
+  function forgotten() {
+    keeping = storeError = false;
+    showStore();
+  }
+  var recount;
+  addEventListener("storage", (e) => {
+    if (e.key === null || e.key === keepKey && e.newValue === null) forgotten();
+    else if (e.key === keepKey) startKeeping();
+    else if (e.key.startsWith(walletKey)) {
+      clearTimeout(recount);
+      recount = setTimeout(showStore, 100);
+    }
+  });
+  addEventListener("pagehide", store);
   $("save").onclick = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob(results.map((r) => JSON.stringify(r) + "\n"), { type: "application/x-ndjson" }));
@@ -3417,6 +3512,10 @@
     statusKey = "otherTab";
     showStatus();
   };
+  function firstFree({ signers, threshold }) {
+    const same = results.filter((x) => x.wallet === "Multisig" && x.threshold === threshold && x.signers.map(parseAddress).join() === signers.join());
+    return same.reduce((max, x) => Math.max(max, Number(x.firstOrderId) || 0), 0) + 1;
+  }
   $("toggle").onclick = () => {
     if (workers.length) return stop();
     asked = true;
@@ -3454,7 +3553,7 @@
       };
       if (multisig) {
         const key = JSON.stringify([multisig.config, multisig.bounceable, mode, targets]);
-        if (key !== lastMultisig.key) lastMultisig = { key, next: 1 };
+        if (key !== lastMultisig.key) lastMultisig = { key, next: firstFree(multisig.config) };
         multisig.start = lastMultisig.next;
       }
       const useGpu = !multisig && $("gpu").checked;
@@ -3502,6 +3601,7 @@
             if (runMatches === matchLimit) break;
           }
           if (data.hits.length) {
+            store();
             if (trackTargets) sumProbability();
             progress();
           }
@@ -3714,6 +3814,14 @@
   });
   window.addEventListener("scroll", hideHint);
   window.addEventListener("resize", hideHint);
+  try {
+    results.push(...readStore());
+    storedUpTo = results.length;
+    keeping = localStorage.getItem(keepKey) === "1";
+  } catch {
+  }
+  showStore();
+  if (results.length) render();
 })();
 /*! Bundled license information:
 
