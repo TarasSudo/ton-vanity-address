@@ -99,14 +99,14 @@
 <p data-uk="Активатор створює посилання для іншого вашого гаманця, у якому вже є TON. Ви підтверджуєте переказ там, і знайдений гаманець з’являється в мережі. Фрази не залишають ваш браузер.">The activator builds a link for another wallet of yours that already holds TON. You approve the transfer there and the found wallet appears on the network. Phrases stay in your browser.</p>
 <label for="wallets" data-uk="Знайдений гаманець">Found wallet</label>
 <select id="wallets"></select>
-<label for="rows" data-uk="Або відкрийте збережений JSONL">Or open a saved JSONL</label>
-<input id="rows" type="file" accept=".jsonl,.ndjson,.json,.txt">
-<small id="rowsNote" role="status"></small>
 <div id="activation" hidden>
 <code id="activationAddress"></code>
 <div id="activationCheck" role="status"></div>
 <div id="activationReady">
 <p id="activationInfo"></p>
+<ol id="activationSteps" hidden></ol>
+<label for="sender" data-uk="Гаманець для переказу">Wallet to pay from</label>
+<select id="sender"><option value="tonkeeper://">Tonkeeper</option><option value="mtw://">MyTonWallet</option><option value="ton://" data-uk="Інший гаманець" selected>Other wallet</option></select>
 <label for="deposit" data-uk="Сума переказу, TON">Transfer amount, TON</label>
 <div class="threshold"><input id="deposit" type="text" inputmode="decimal" value="0.1" autocomplete="off"><span data-uk="Залишок після комісії лишається на цьому гаманці.">What is left after fees stays on this wallet.</span></div>
 <div id="depositError" role="alert"></div>

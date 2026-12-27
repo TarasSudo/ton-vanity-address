@@ -159,10 +159,7 @@ const copy={
   copyActivation:['Copy link','Копіювати посилання'],
   noWallets:['No TON matches yet','Збігів TON ще немає'],
   chooseWallet:['Choose a wallet','Виберіть гаманець'],
-  loaded:['TON wallets loaded','Завантажено гаманців TON'],
   pickChain:['Choose a blockchain','Виберіть блокчейн'],
-  otherRows:['Other networks need no activation. Skipped:','Іншим мережам активація не потрібна. Пропущено:'],
-  badRows:['No wallets found in this file.','У файлі не знайдено гаманців.'],
   checking:['Checking the address…','Звіряю адресу…'],
   verified:['✓ The address matches this wallet’s data','✓ Адреса відповідає даним цього гаманця'],
   mismatch:['The data does not produce this address. Do not send funds to it.','Дані не відповідають цій адресі. Не надсилайте на неї кошти.'],
@@ -171,8 +168,11 @@ const copy={
     'Створює гаманець у мережі. 12 слів лишаються тими самими. W5R1 може активуватися й сам під час першого вихідного переказу.'],
   infoWalletTg:['Creates the wallet and switches its key to the second 12 words in one transfer. Save the JSONL with all 24 words first: after this, the first 12 words alone no longer control the wallet. The link works for 24 hours, reopen this wallet here for a new one.',
     'Одним переказом створює гаманець і змінює його ключ на другі 12 слів. Спершу збережіть JSONL з усіма 24 словами: після активації самих перших 12 слів уже не вистачить. Посилання діє 24 години, нове можна отримати тут само.'],
-  infoMultisig:['Creates the multisig contract. Then import the address at multisig.ton.org and compare the signers. First Order ID:',
-    'Створює контракт мультисига. Потім імпортуйте адресу на multisig.ton.org і звірте підписантів. Номер першої заявки (Order ID):'],
+  step1:['Activate: choose your wallet below and approve the transfer.','Активуйте: виберіть свій гаманець нижче й підтвердьте переказ.'],
+  step2:['Open multisig.ton.org and connect the wallet of one signer.','Відкрийте multisig.ton.org і підключіть гаманець одного з підписантів.'],
+  step3:['Import the address above. Check the signers and the threshold (#).','Імпортуйте адресу, показану вище. Звірте підписантів і поріг (#).'],
+  step4:['Create a small test order with Order ID #. Later orders count up by 1.','Створіть малу пробну заявку з Order ID #. Далі номери ростуть на 1.'],
+  step5:['Other signers approve it until the threshold is reached.','Інші підписанти підтверджують її, доки не набереться поріг.'],
   copyLink:['Copy deploy link','Копіювати посилання'],
   showState:['Show signers and deployment','Показати підписантів і розгортання'],
   hideState:['Hide signers and deployment','Сховати підписантів і розгортання'],
@@ -1009,7 +1009,7 @@ $('toggle').onclick=()=>{
   } catch {failed()}
 };
 // Activator: takes matches from this tab or a saved export and builds the activating transfer.
-let loadedRows=[],rowsNote=null,chosen=null,prepared=null,activationState='',copyState='copyActivation';
+let chosen=null,prepared=null,activationState='',copyState='copyActivation';
 function showView(view){
   for(const part of document.querySelectorAll('[data-view]')) part.hidden=part.dataset.view!==view;
   $('searchTab').setAttribute('aria-selected',String(view==='search'));
@@ -1018,7 +1018,7 @@ function showView(view){
   if(view==='words') showWords();
   if(view==='activator') renderActivation();
 }
-const activationRows=()=>[...loadedRows,...results.filter(x=>activatable.includes(x.wallet))];
+const activationRows=()=>[...results.filter(x=>activatable.includes(x.wallet))];
 let offered=[];
 function deposit(){
   const text=$('deposit').value.trim().replace(',','.');
@@ -1026,6 +1026,27 @@ function deposit(){
   const [whole,part='']=text.split('.');
   const nanotons=Number(whole)*1e9+Number(part.padEnd(9,'0'));
   return nanotons>=5e7&&nanotons<=1e12?nanotons:0;
+}
+const senderKey='ton.sender';
+try {$('sender').value=localStorage.getItem(senderKey)??'ton://'} catch {}
+if(!$('sender').value) $('sender').value='ton://';
+$('sender').onchange=()=>{
+  try {localStorage.setItem(senderKey,$('sender').value)} catch {}
+  renderActivation();
+};
+const activationLink=()=>prepared.link(deposit()).replace('ton://',$('sender').value);
+// Numbered steps for a multisig, one sentence for the other types.
+function showActivationInfo(){
+  const multisig=chosen.wallet==='Multisig';
+  $('activationInfo').hidden=multisig;
+  $('activationSteps').hidden=!multisig;
+  $('activationInfo').textContent=multisig?'':tr('info'+chosen.wallet);
+  if(!multisig) return $('activationSteps').replaceChildren();
+  $('activationSteps').replaceChildren(...[1,2,3,4,5].map(n=>{
+    const item=document.createElement('li');
+    item.textContent=tr('step'+n).replace('#',n===3?chosen.threshold+' / '+chosen.signers?.length:chosen.firstOrderId);
+    return item;
+  }));
 }
 function renderActivation(){
   offered=activationRows();
@@ -1036,8 +1057,6 @@ function renderActivation(){
   $('wallets').disabled=!offered.length;
   const index=offered.findIndex(x=>x.address===chosen?.address);
   $('wallets').value=index<0?'':index;
-  $('rowsNote').textContent=!rowsNote?'':!rowsNote.ton&&!rowsNote.other?tr('badRows'):
-    tr('loaded')+': '+fmt(rowsNote.ton)+(rowsNote.other?'. '+tr('otherRows')+' '+fmt(rowsNote.other):'');
   $('activation').hidden=!chosen;
   if(!chosen) return;
   $('activationAddress').textContent=chosen.address;
@@ -1045,13 +1064,13 @@ function renderActivation(){
   $('activationCheck').dataset.state=activationState;
   $('activationReady').hidden=!prepared;
   if(!prepared) return;
-  $('activationInfo').textContent=tr('info'+chosen.wallet)+(chosen.wallet==='Multisig'?' '+chosen.firstOrderId:'');
+  showActivationInfo();
   $('activationExplorer').href=networks.TON.explorer+chosen.address;
   $('copyActivation').textContent=tr(copyState);
   const ready=deposit()>0;
   $('depositError').textContent=ready?'':tr('badDeposit');
   $('copyActivation').disabled=!ready;
-  if(ready) $('activate').href=prepared.link(deposit());
+  if(ready) $('activate').href=activationLink();
   else $('activate').removeAttribute('href');
 }
 async function chooseWallet(row){
@@ -1074,33 +1093,12 @@ $('wallets').onchange=()=>{
   if(row) chooseWallet(row);
   else {chosen=prepared=null;renderActivation()}
 };
-$('rows').onchange=async()=>{
-  const file=$('rows').files[0];
-  if(!file) return;
-  const note={ton:0,other:0},rows=[];
-  try {
-    if(file.size>32*1024*1024) throw Error();
-    for(const line of (await file.text()).split('\n')){
-      let row;
-      try {row=JSON.parse(line)} catch {continue}
-      if(typeof row?.address!=='string'||typeof row.wallet!=='string') continue;
-      if(activatable.includes(row.wallet)){rows.push(row);note.ton++}
-      else note.other++;
-    }
-  } catch {}
-  if(file!==$('rows').files[0]) return;
-  loadedRows=rows;
-  rowsNote=note;
-  chosen=prepared=null;
-  renderActivation();
-  if(rows.length===1) chooseWallet(rows[0]);
-};
 $('deposit').oninput=renderActivation;
 // The WalletTg request expires, so the link is rebuilt at the moment of use.
-$('activate').onclick=()=>{if(prepared&&deposit()) $('activate').href=prepared.link(deposit())};
+$('activate').onclick=()=>{if(prepared&&deposit()) $('activate').href=activationLink()};
 $('copyActivation').onclick=async()=>{
   try {
-    await navigator.clipboard.writeText(prepared.link(deposit()));
+    await navigator.clipboard.writeText(activationLink());
     copyState='copied';
   } catch {copyState='denied'}
   $('copyActivation').textContent=tr(copyState);

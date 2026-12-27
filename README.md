@@ -56,7 +56,7 @@ Choose **Multisig** as the wallet type, enter the signer addresses and the numbe
 
 ## Activator
 
-The **Activator** tab takes a TON match from the search or a saved JSONL. [activate.js](browser/activate.js) rebuilds the contract state from the phrase or the signers and stops if it does not produce the same address. It then builds a `ton://transfer` link with the StateInit, which any other wallet that holds TON can send. The tab makes no network requests, and phrases are not part of the link.
+The **Activator** tab takes a TON match from the search, including wallets kept in the browser. [activate.js](browser/activate.js) rebuilds the contract state from the phrase or the signers and stops if it does not produce the same address. It then builds a transfer link for Tonkeeper (`tonkeeper://`), MyTonWallet (`mtw://`) or any other wallet (`ton://`) with the StateInit, which any other wallet that holds TON can send. The tab makes no network requests, and phrases are not part of the link.
 
 - **W5R1** is deployed with an empty message. The first outgoing transfer would deploy it as well.
 - **WalletTg** is deployed and its key is rotated from the first 12 words to the second 12 in the same transfer. The [signed request](https://docs.ton.org/contracts/standard/wallets/telegram/messages) expires after 24 hours and works once.
