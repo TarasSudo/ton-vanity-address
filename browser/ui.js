@@ -186,6 +186,9 @@ const copy={
   notesTab:['Matches stay in this tab until you reload or close it.','Результати зберігаються у вкладці до її закриття або оновлення.'],
   notesKept:['Matches are saved in this browser and return after a reload.','Результати зберігаються в цьому браузері й повертаються після оновлення сторінки.'],
   findCount:['Matches found:','Знайдено збігів:'],
+  findOpen:['Search by ending','Пошук за закінченням'],
+  findClose:['Close search','Закрити пошук'],
+  findHint:['Ending','Закінчення'],
   chooseType:['Choose at least one wallet type.','Виберіть хоча б один тип гаманця.'],
   choose:['Choose at least one network.','Виберіть хоча б одну мережу.'],
   file:['Choose a TXT file.','Виберіть файл TXT.'],
@@ -323,6 +326,7 @@ function translate(){
   for(const card of $('list').children) translateCard(card);
   renderTabs();
   if($('find').value) render();
+  nameFind();
   renderActivation();
   showStore();
   showStatus();
@@ -643,7 +647,8 @@ function render() {
   const visible=results.map((hit,i)=>i).filter(i=>(activeTab==='all'||groupOf(results[i].wallet)===activeTab)&&bare(results[i].ending).includes(query));
   page=Math.max(0,Math.min(page,Math.ceil(visible.length/10)-1));
   $('findBox').hidden=!results.length;
-  $('findCount').textContent=query?tr('findCount')+' '+fmt(visible.length):'';
+  $('findCount').textContent=query?fmt(visible.length):'';
+  $('findCount').title=query?tr('findCount')+' '+fmt(visible.length):'';
   pending=false;
   $('count').textContent=fmt(results.length);
   $('save').disabled=!results.length;
@@ -725,6 +730,28 @@ function render() {
   $('next').disabled=end<=10;
 }
 $('find').oninput=()=>{page=0;render()};
+// The field opens from the magnifier. Closing it also removes the filter.
+function openFind(open){
+  $('find').hidden=!open;
+  $('findBox').classList.toggle('open',open);
+  $('findButton').setAttribute('aria-expanded',String(open));
+  nameFind();
+  if(open) return $('find').focus();
+  if($('find').value){$('find').value='';page=0;render()}
+}
+function nameFind(){
+  const label=tr($('find').hidden?'findOpen':'findClose');
+  $('findButton').title=label;
+  $('findButton').setAttribute('aria-label',label);
+  $('find').placeholder=tr('findHint');
+  $('find').setAttribute('aria-label',tr('findOpen'));
+}
+$('findButton').onclick=()=>openFind($('find').hidden);
+$('find').onkeydown=e=>{
+  if(e.key!=='Escape') return;
+  openFind(false);
+  $('findButton').focus();
+};
 $('prev').onclick=()=>{page--;render()};
 $('next').onclick=()=>{page++;render()};
 // Saving in the browser is off until the button is pressed. Wallets go to localStorage, which is

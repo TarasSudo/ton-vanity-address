@@ -142,8 +142,8 @@
 <p id="keepNote" hidden role="status"></p>
 <p id="emptyNote" data-uk="Тут з’являться знайдені гаманці.">Matching wallets will appear here.</p>
 <p id="resultNote" hidden><span></span> <span data-uk="Адреси зі стрілкою відкриваються в оглядачі. Оглядач отримає публічну адресу. До активації історія може бути порожньою.">Addresses marked ↗ open in a public explorer and share the address with it. Transaction history may be empty before activation.</span></p>
-<div id="resultTabs"></div>
-<div id="findBox" hidden><label for="find" data-uk="Пошук за закінченням">Search by ending</label><input id="find" class="input" type="search" autocomplete="off" autocapitalize="none" spellcheck="false"><small id="findCount" role="status"></small></div>
+<div class="filterbar"><div id="resultTabs"></div>
+<div id="findBox" hidden><span id="findCount" role="status"></span><input id="find" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" hidden><button id="findButton" type="button" aria-expanded="false" aria-controls="find"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button></div></div>
 <div id="list"></div>
 <div class="row" id="pages" hidden><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
 </section>
